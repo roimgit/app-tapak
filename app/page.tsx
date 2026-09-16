@@ -1,7 +1,6 @@
 import React from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import PromoModal from "@/components/PromoModal";
 import HeroSearchSection from "@/components/home/HeroSearchSection";
 import HomeBillboardBanner from "@/components/home/HomeBillboardBanner";
 import CategorySection from "@/components/home/CategorySection";
@@ -23,7 +22,6 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F6FB]">
       <Navbar />
-      <PromoModal />
       <main className="flex-1">
         <HomeBillboardBanner />
         <HeroSearchSection />

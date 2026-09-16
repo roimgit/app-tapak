@@ -33,24 +33,42 @@ declare global {
 if (typeof window !== "undefined" && typeof Node === "function" && Node.prototype) {
   const originalRemoveChild = Node.prototype.removeChild;
   Node.prototype.removeChild = function <T extends Node>(child: T): T {
+    if (!child) return child;
     if (child.parentNode !== this) {
       if (child.parentNode) {
-        return child.parentNode.removeChild(child) as T;
+        try {
+          return child.parentNode.removeChild(child) as T;
+        } catch {
+          return child;
+        }
       }
       return child;
     }
-    return originalRemoveChild.call(this, child) as T;
+    try {
+      return originalRemoveChild.call(this, child) as T;
+    } catch {
+      return child;
+    }
   };
 
   const originalInsertBefore = Node.prototype.insertBefore;
   Node.prototype.insertBefore = function <T extends Node>(newNode: T, referenceNode: Node | null): T {
+    if (!newNode) return newNode;
     if (referenceNode && referenceNode.parentNode !== this) {
       if (referenceNode.parentNode) {
-        return referenceNode.parentNode.insertBefore(newNode, referenceNode) as T;
+        try {
+          return referenceNode.parentNode.insertBefore(newNode, referenceNode) as T;
+        } catch {
+          return newNode;
+        }
       }
       return newNode;
     }
-    return originalInsertBefore.call(this, newNode, referenceNode) as T;
+    try {
+      return originalInsertBefore.call(this, newNode, referenceNode) as T;
+    } catch {
+      return newNode;
+    }
   };
 }
 
@@ -182,15 +200,25 @@ export default function GoogleTranslateProvider() {
     };
 
     cleanupGoogleBanners();
-    const interval = setInterval(cleanupGoogleBanners, 200);
-    const observer = new MutationObserver(cleanupGoogleBanners);
-    if (document.body) {
-      observer.observe(document.body, { attributes: true, childList: true, subtree: true });
-    }
+    const interval = setInterval(cleanupGoogleBanners, 500);
+
+    // 4. Tangkal unhandled runtime error dari script penerjemah eksternal agar tidak mencemari konsol / terminal
+    const handleGlobalError = (event: ErrorEvent) => {
+      const msg = event?.message || "";
+      if (
+        msg.includes("removeChild") ||
+        msg.includes("insertBefore") ||
+        msg.includes("notranslate")
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("error", handleGlobalError);
 
     return () => {
       clearInterval(interval);
-      observer.disconnect();
+      window.removeEventListener("error", handleGlobalError);
     };
   }, []);
 

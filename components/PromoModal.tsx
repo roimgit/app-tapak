@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSiteSettings } from "@/context/SiteSettingsContext";
 
@@ -36,9 +37,18 @@ const DEFAULT_PROMO_ADS: PromoAd[] = [
 
 export default function PromoModal() {
   const { settings } = useSiteSettings();
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(false);
   const [tick, setTick] = useState(0);
   const [manualOffset, setManualOffset] = useState<number>(0);
+
+  // Kecualikan halaman explore dan dashboard internal
+  const isExcludedPage =
+    pathname?.startsWith("/explore") ||
+    pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/owner") ||
+    pathname?.startsWith("/sandbox");
 
   // State touch gesture untuk swipe touchscreen di mobile
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
@@ -50,6 +60,7 @@ export default function PromoModal() {
   const [activePopupBookings, setActivePopupBookings] = useState<PromoAd[]>([]);
 
   useEffect(() => {
+    if (isExcludedPage) return;
     let isMounted = true;
     fetch("/api/ads/bookings?status=ACTIVE_TODAY&slotType=PROMO_POPUP")
       .then((res) => res.json())
@@ -68,7 +79,7 @@ export default function PromoModal() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isExcludedPage]);
 
   // Derive promo ads list from active bookings, settings or defaults
   const promoAdsList: PromoAd[] = useMemo(() => {
@@ -94,21 +105,44 @@ export default function PromoModal() {
     return () => clearInterval(bgTimer);
   }, []);
 
-  // 2. Muncul otomatis setiap kali pengunjung membuka atau kembali ke halaman beranda
+  // 2. Muncul otomatis ketika user menjelajahi website setelah 5 detik
+  // Jangan tampilkan di halaman explore atau dashboard internal
+  // Jika di-close tidak muncul lagi selama navigasi sesi, tapi mulai menghitung 5 detik lagi jika di-refresh browser
   useEffect(() => {
-    if (settings?.promoModal && settings.promoModal.isActive === false) {
+    if (isExcludedPage) {
+      setIsOpen(false);
       return;
     }
-    const showTimer = setTimeout(() => setIsOpen(true), 400);
+    if (isDismissed) return;
+    if (settings?.promoModal && settings.promoModal.isActive === false) return;
+
+    const showTimer = setTimeout(() => {
+      setIsOpen(true);
+    }, 5000);
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
+      if (e.key === "Escape") {
+        setIsOpen(false);
+        setIsDismissed(true);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
+
     return () => {
       clearTimeout(showTimer);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [settings?.promoModal]);
+  }, [isExcludedPage, isDismissed, settings?.promoModal]);
+
+  const handleClose = () => {
+    setIsOpen(false);
+    setIsDismissed(true);
+  };
+
+  // Jangan tampilkan pada halaman explore atau dashboard internal
+  if (isExcludedPage) {
+    return null;
+  }
 
   // If promo modal is explicitly disabled by Super Admin, do not render
   if (settings?.promoModal && settings.promoModal.isActive === false) {
@@ -165,7 +199,7 @@ export default function PromoModal() {
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-xs animate-in fade-in duration-200"
       onClick={(e) => {
-        if (e.target === e.currentTarget) setIsOpen(false);
+        if (e.target === e.currentTarget) handleClose();
       }}
     >
       {/* Container Banner Iklan */}
@@ -177,7 +211,7 @@ export default function PromoModal() {
       >
         {/* Tombol Tutup X di Sudut Kanan Atas */}
         <button
-          onClick={() => setIsOpen(false)}
+          onClick={handleClose}
           type="button"
           aria-label="Tutup iklan promo"
           className="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 z-30 p-1.5 sm:p-2 rounded-full bg-black/60 hover:bg-black/85 text-white transition-all backdrop-blur-md shadow-lg cursor-pointer"
@@ -213,7 +247,7 @@ export default function PromoModal() {
         <Link
           key={current.id}
           href={current.href}
-          onClick={() => setIsOpen(false)}
+          onClick={handleClose}
           title={`Lihat detail penawaran ${current.title}`}
           className="relative w-full h-full block cursor-pointer animate-in fade-in duration-300"
         >

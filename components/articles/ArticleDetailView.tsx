@@ -172,6 +172,7 @@ export default function ArticleDetailView({
                   src={article.author.avatar}
                   alt={article.author.name}
                   fill
+                  sizes="56px"
                   className="object-cover"
                 />
               </div>

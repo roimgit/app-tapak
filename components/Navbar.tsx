@@ -133,6 +133,7 @@ export default function Navbar() {
                 src={settings.branding.logoImageUrl}
                 alt={settings.branding.logoText || "Tapak."}
                 fill
+                sizes="(max-width: 640px) 144px, 176px"
                 className="object-contain object-left"
                 unoptimized
               />

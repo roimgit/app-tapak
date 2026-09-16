@@ -70,12 +70,26 @@ export async function POST(request: NextRequest) {
         where: { email: rawEmail },
       });
 
+      // Validasi kata sandi jika user sudah memiliki password_hash
+      if (dbUser && dbUser.password_hash) {
+        if (dbUser.password_hash !== password) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Kata sandi yang Anda masukkan tidak sesuai. Silakan periksa kembali atau klik Lupa Sandi.",
+            },
+            { status: 401 }
+          );
+        }
+      }
+
       // Jika belum ada di DB (misalnya pendaftaran cepat / testing), otomatis simpan ke DB
       if (!dbUser) {
         dbUser = await prisma.user.create({
           data: {
             email: rawEmail,
             name: rawEmail.split("@")[0],
+            password_hash: password,
             role: "USER",
             is_verified: true,
           },

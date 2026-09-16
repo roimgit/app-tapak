@@ -71,14 +71,19 @@ export async function sendPasswordResetEmail({
   `;
 
   try {
-    const result = await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: "Tapak. <onboarding@resend.dev>",
       to: toEmail,
       subject: "Atur Ulang Kata Sandi Akun Tapak.",
       html: htmlContent,
     });
 
-    return { success: true, data: result };
+    if (error) {
+      console.warn("[MAIL-RESET] Resend API menolak pengiriman:", error.message);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, data };
   } catch (error: unknown) {
     console.error("Resend delivery error:", error);
     return {
@@ -163,14 +168,19 @@ export async function sendAccountVerificationEmail({
   `;
 
   try {
-    const result = await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: "Tapak. <onboarding@resend.dev>",
       to: toEmail,
       subject: "Verifikasi Alamat Email Akun Tapak. Anda",
       html: htmlContent,
     });
 
-    return { success: true, data: result };
+    if (error) {
+      console.warn("[MAIL-VERIFY] Resend API menolak pengiriman:", error.message);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, data };
   } catch (error: unknown) {
     console.error("Resend account verification error:", error);
     return {

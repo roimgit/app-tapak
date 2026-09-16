@@ -462,7 +462,6 @@ export default function NearbyAmenities({
           </span>
         </div>
         <div className="flex items-center gap-4 text-slate-400 text-[11px]">
-          <span>Data &copy; OpenStreetMap contributors</span>
           <span className="text-[#3D77EE] font-medium">Bebas Biaya Lisensi</span>
         </div>
       </div>

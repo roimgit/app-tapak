@@ -412,6 +412,9 @@ export default function NewPropertyPage() {
                 <option value="Ruko">Ruko &amp; Komersial</option>
                 <option value="Kost">Kost Eksklusif</option>
                 <option value="Vila">Vila Tropis</option>
+                <option value="Kantor">Kantor</option>
+                <option value="Gudang">Gudang</option>
+                <option value="Tanah">Tanah</option>
               </select>
             </div>
 

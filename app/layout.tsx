@@ -15,20 +15,26 @@ const poppins = Poppins({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "Tapak. — Platform Properti Terverifikasi & Transparan",
-  description:
-    "Temukan hunian sewa dan beli dengan transparansi total, verifikasi legalitas berlapis, dan rincian biaya lengkap di Tapak.",
-  keywords: ["sewa apartemen", "sewa rumah", "kost eksklusif", "tapak", "properti indonesia"],
-  icons: {
-    icon: [
-      { url: "/favicon.png", type: "image/png" },
-      { url: "/favicon.ico", sizes: "any" },
-    ],
-    shortcut: "/favicon.png",
-    apple: "/apple-touch-icon.png",
-  },
-};
+import { getSiteSettings } from "@/lib/site-settings-server";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = getSiteSettings();
+  const brandName = settings?.branding?.logoText || "Tapak";
+  const tagline = settings?.branding?.tagline || "Platform Properti Terverifikasi & Transparan";
+  const favicon = settings?.branding?.faviconUrl || "/favicon.png";
+
+  return {
+    title: `${brandName}. — ${tagline}`,
+    description:
+      "Temukan hunian sewa dan beli dengan transparansi total, verifikasi legalitas berlapis, dan rincian biaya lengkap di Tapak.",
+    keywords: ["sewa apartemen", "sewa rumah", "kost eksklusif", "tapak", "properti indonesia"],
+    icons: {
+      icon: [{ url: favicon }],
+      shortcut: favicon,
+      apple: "/apple-touch-icon.png",
+    },
+  };
+}
 
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AuthProvider } from "@/context/AuthContext";
@@ -36,6 +42,8 @@ import { SiteSettingsProvider } from "@/context/SiteSettingsContext";
 import PageLoadingIndicator from "@/components/PageLoadingIndicator";
 import DynamicFavicon from "@/components/DynamicFavicon";
 import GoogleTranslateProvider from "@/components/GoogleTranslateProvider";
+import PromoModal from "@/components/PromoModal";
+import SideBanners from "@/components/ads/SideBanners";
 
 export default function RootLayout({
   children,
@@ -51,6 +59,8 @@ export default function RootLayout({
               <GoogleTranslateProvider />
               <DynamicFavicon />
               <PageLoadingIndicator />
+              <PromoModal />
+              <SideBanners />
               {children}
             </SiteSettingsProvider>
           </LanguageProvider>

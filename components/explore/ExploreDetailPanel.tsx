@@ -86,9 +86,9 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
   };
 
   return (
-    <div className="w-full h-full overflow-y-auto bg-white animate-in fade-in duration-200">
-      {/* Sticky Top Header with Back button & Share */}
-      <div className="sticky top-0 z-20 bg-white px-3.5 sm:px-4 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between shrink-0 shadow-2xs">
+    <div className="w-full h-full flex flex-col bg-white relative animate-in fade-in duration-200">
+      {/* Top Header Navigasi Detail - Tetap dipaling atas dan tidak tertimpa elemen scroll */}
+      <div className="shrink-0 z-30 bg-white px-3.5 sm:px-4 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between shadow-2xs relative">
         <button
           type="button"
           onClick={onBack}
@@ -121,7 +121,9 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
         </div>
       </div>
 
-      {/* Galeri Gambar Properti (Full Width) */}
+      {/* Konten Scrollable Independen di Bawah Navigasi */}
+      <div className="flex-1 overflow-y-auto min-h-0">
+        {/* Galeri Gambar Properti (Full Width) */}
       <div className="border-b border-[#E2E8F0]">
         <div className="relative aspect-[16/10] w-full bg-slate-100 overflow-hidden">
           <Image
@@ -130,6 +132,7 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
             fill
             sizes="(max-width: 768px) 100vw, 450px"
             priority
+            loading="eager"
             className="object-cover transition-all duration-300"
           />
         </div>
@@ -489,6 +492,7 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
             <span>Kembali ke Pilihan Hunian Lain</span>
           </button>
         </div>
+      </div>
       </div>
 
       <LoginRequiredModal

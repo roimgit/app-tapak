@@ -109,6 +109,8 @@ export async function POST(request: NextRequest) {
       amountPaid: Number(amountPaid) || 0,
       status: "PENDING", // Wajib melalui tahap persetujuan Admin
       rejectionNote: null,
+      isExclusive: Boolean(body.isExclusive),
+      sidePosition: body.sidePosition || "LEFT",
       isActive: true,
       createdAt: new Date().toISOString(),
     };

@@ -447,3 +447,8 @@ html, body {
   font-size: 0px !important;
 }
 
+/* Sembunyikan atribusi & logo bawaan Leaflet map */
+.leaflet-control-attribution {
+  display: none !important;
+}
+

@@ -29,6 +29,25 @@ export interface SupportSettings {
   contacts: SupportContactItem[];
 }
 
+export interface SideBannerItem {
+  id: string;
+  position: "LEFT" | "RIGHT" | "BOTH";
+  title: string;
+  sponsorName: string;
+  tag?: string;
+  image: string;
+  link: string;
+  ctaText: string;
+  isActive: boolean;
+  isExclusive?: boolean; // Jika true, tampil fix solo 1 iklan saja tanpa rotasi bagi owner yang membayar lebih
+}
+
+export interface SideBannersSettings {
+  isActive: boolean;
+  rotationIntervalSeconds: number; // Interval rotasi banner reguler (default 6 detik)
+  items: SideBannerItem[];
+}
+
 export interface SiteSettings {
   branding: {
     logoType: "text" | "image";
@@ -58,6 +77,7 @@ export interface SiteSettings {
     ctaText: string;
     link: string;
   };
+  sideBanners: SideBannersSettings;
   support: SupportSettings;
 }
 
@@ -146,6 +166,51 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=80",
     ctaText: "Gunakan Promo Sekarang",
     link: "/paket-iklan",
+  },
+  sideBanners: {
+    isActive: true,
+    rotationIntervalSeconds: 6,
+    items: [
+      {
+        id: "side-left-1",
+        position: "LEFT",
+        title: "Osaka Residences PIK 2 — Subsidi DP 10%",
+        sponsorName: "Agung Sedayu Group",
+        tag: "DEVELOPER RESMI",
+        image:
+          "https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=400&q=80",
+        link: "/explore?q=PIK",
+        ctaText: "Lihat Unit",
+        isActive: true,
+        isExclusive: false,
+      },
+      {
+        id: "side-left-2",
+        position: "LEFT",
+        title: "CitraGarden Serpong — Bebas Biaya IPL 1 Tahun",
+        sponsorName: "Ciputra Group",
+        tag: "PROMO SERPONG",
+        image:
+          "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=400&q=80",
+        link: "/explore?q=Serpong",
+        ctaText: "Cek Promo",
+        isActive: true,
+        isExclusive: false,
+      },
+      {
+        id: "side-right-1",
+        position: "RIGHT",
+        title: "The Pakubuwono Signature — Luxury Penthouse",
+        sponsorName: "The Pakubuwono",
+        tag: "SPONSOR EKSKLUSIF",
+        image:
+          "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=400&q=80",
+        link: "/explore?slug=the-pakubuwono-signature-3br-full-furnished",
+        ctaText: "Private Survey",
+        isActive: true,
+        isExclusive: true, // Fix 1 iklan solo tanpa rotasi bagi owner yang membayar lebih!
+      },
+    ],
   },
   support: {
     title: "Pusat Bantuan & Dukungan Mitra Tapak.",

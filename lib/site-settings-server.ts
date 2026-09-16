@@ -18,6 +18,15 @@ export function getSiteSettings(): SiteSettings {
           ? parsed.billboard
           : DEFAULT_SITE_SETTINGS.billboard,
         promoModal: { ...DEFAULT_SITE_SETTINGS.promoModal, ...(parsed.promoModal || {}) },
+        sideBanners: parsed.sideBanners
+          ? {
+              ...DEFAULT_SITE_SETTINGS.sideBanners,
+              ...parsed.sideBanners,
+              items: Array.isArray(parsed.sideBanners.items)
+                ? parsed.sideBanners.items
+                : DEFAULT_SITE_SETTINGS.sideBanners.items,
+            }
+          : DEFAULT_SITE_SETTINGS.sideBanners,
         support: parsed.support
           ? {
               ...DEFAULT_SITE_SETTINGS.support,
@@ -50,6 +59,13 @@ export function saveSiteSettings(settings: Partial<SiteSettings>): SiteSettings 
       hero: { ...current.hero, ...(settings.hero || {}) },
       billboard: settings.billboard || current.billboard,
       promoModal: { ...current.promoModal, ...(settings.promoModal || {}) },
+      sideBanners: settings.sideBanners
+        ? {
+            ...current.sideBanners,
+            ...settings.sideBanners,
+            items: settings.sideBanners.items || current.sideBanners.items,
+          }
+        : current.sideBanners,
       support: settings.support
         ? {
             ...current.support,
@@ -60,6 +76,22 @@ export function saveSiteSettings(settings: Partial<SiteSettings>): SiteSettings 
     };
 
     fs.writeFileSync(SETTINGS_FILE_PATH, JSON.stringify(updated, null, 2), "utf-8");
+
+    // Sinkronkan file fisik ke public/favicon.png dan public/favicon.ico jika favicon kustom diunggah secara lokal
+    try {
+      const favUrl = updated.branding?.faviconUrl;
+      if (favUrl && favUrl.startsWith("/uploads/")) {
+        const sourcePath = path.join(process.cwd(), "public", favUrl.replace(/^\//, ""));
+        if (fs.existsSync(sourcePath)) {
+          fs.copyFileSync(sourcePath, path.join(process.cwd(), "public", "favicon.png"));
+          fs.copyFileSync(sourcePath, path.join(process.cwd(), "public", "favicon.ico"));
+          fs.copyFileSync(sourcePath, path.join(process.cwd(), "app", "favicon.ico"));
+        }
+      }
+    } catch (copyErr) {
+      console.warn("[FAVICON-SYNC] Gagal menyalin favicon ke direktori public:", copyErr);
+    }
+
     return updated;
   } catch (error) {
     console.error("Error saving site settings file:", error);

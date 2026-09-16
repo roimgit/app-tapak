@@ -218,7 +218,7 @@ function getCategorySvg(category: string): string {
   };
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-[18px] overflow-hidden border border-[#E2E8F0] bg-slate-50 flex flex-col`}>
+    <div className={`relative isolate w-full ${heightClass} rounded-[18px] overflow-hidden border border-[#E2E8F0] bg-slate-50 flex flex-col`}>
       {/* Map Root Div */}
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 

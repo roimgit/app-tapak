@@ -90,6 +90,7 @@ export default function ArticleHighlightSection() {
                     src={article.author.avatar}
                     alt={article.author.name}
                     fill
+                    sizes="28px"
                     className="object-cover"
                   />
                 </div>

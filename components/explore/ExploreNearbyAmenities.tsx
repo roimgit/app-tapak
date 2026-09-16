@@ -140,7 +140,7 @@ export default function ExploreNearbyAmenities({
             </h3>
           </div>
           <p className="text-[11px] sm:text-xs text-[#687280] mt-0.5">
-            Radius 1.000 m terdeteksi otomatis via OpenStreetMap
+            Radius 1.000 m terdeteksi otomatis
           </p>
         </div>
 
@@ -319,7 +319,7 @@ export default function ExploreNearbyAmenities({
         <div className="space-y-3">
           {/* Mini Interactive Radius Map */}
           {showMap && (
-            <div className="rounded-[14px] overflow-hidden border border-[#E2E8F0]">
+            <div className="relative isolate rounded-[14px] overflow-hidden border border-[#E2E8F0]">
               <NearbyAmenitiesMap
                 centerLat={latitude}
                 centerLng={longitude}
@@ -425,7 +425,6 @@ export default function ExploreNearbyAmenities({
           <Info className="w-3.5 h-3.5 text-slate-400" />
           <span>Waktu jalan kaki dihitung kecepatan 80 m/menit</span>
         </span>
-        <span>&copy; OpenStreetMap</span>
       </div>
     </div>
   );

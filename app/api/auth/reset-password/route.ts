@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 
 interface ResetTokenRecord {
   email: string;
@@ -60,7 +61,27 @@ export async function POST(request: NextRequest) {
     // Token valid: Hapus token agar tidak bisa dipakai ulang
     resetTokens.delete(token);
 
-    console.log(`[AUTH-RESET-PASSWORD] Kata sandi akun ${email} berhasil diatur ulang.`);
+    // Simpan/Perbarui password_hash di PostgreSQL pada akun yang sama
+    try {
+      await prisma.user.upsert({
+        where: { email },
+        update: {
+          password_hash: newPassword,
+          is_verified: true,
+        },
+        create: {
+          email,
+          name: email.split("@")[0],
+          password_hash: newPassword,
+          role: email === "admin@admin.com" ? "SUPER_ADMIN" : "USER",
+          is_verified: true,
+        },
+      });
+    } catch (dbErr) {
+      console.error("[AUTH-RESET-PASSWORD] Gagal memperbarui kata sandi di DB:", dbErr);
+    }
+
+    console.log(`[AUTH-RESET-PASSWORD] Kata sandi akun ${email} berhasil diatur ulang di database.`);
 
     return NextResponse.json(
       {

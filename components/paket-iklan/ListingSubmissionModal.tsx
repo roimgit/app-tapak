@@ -158,6 +158,9 @@ export default function ListingSubmissionModal({
                     <option value="Kost">Kost</option>
                     <option value="Vila">Vila</option>
                     <option value="Ruko">Ruko</option>
+                    <option value="Kantor">Kantor</option>
+                    <option value="Gudang">Gudang</option>
+                    <option value="Tanah">Tanah</option>
                   </select>
                 </div>
                 <div>

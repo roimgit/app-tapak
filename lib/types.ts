@@ -49,7 +49,7 @@ export interface ListingItem {
   price_status?: PriceStatus | null;
   payment_methods?: PaymentMethod[];
 
-  property_type: "Apartemen" | "Rumah" | "Kost" | "Vila" | "Ruko";
+  property_type: "Apartemen" | "Rumah" | "Kost" | "Vila" | "Ruko" | "Kantor" | "Gudang" | "Tanah";
   bedrooms: number;
   bathrooms: number;
   area_sqm: number;          // Luas Bangunan (LB)

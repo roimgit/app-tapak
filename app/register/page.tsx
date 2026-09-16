@@ -39,6 +39,7 @@ function RegisterFormContent() {
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [devVerificationLink, setDevVerificationLink] = useState<string | null>(null);
   const [sandboxNotice, setSandboxNotice] = useState<string | null>(null);
+  const [deliveredViaResend, setDeliveredViaResend] = useState(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,6 +99,7 @@ function RegisterFormContent() {
       }
 
       setRegisteredEmail(data.email || email);
+      setDeliveredViaResend(data.deliveredViaResend !== false);
       if (data.verificationLink) {
         setDevVerificationLink(data.verificationLink);
       }
@@ -150,27 +152,35 @@ function RegisterFormContent() {
               <Mail className="w-8 h-8" />
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold uppercase tracking-wider border border-emerald-200">
+            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${deliveredViaResend ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"} text-[11px] font-bold uppercase tracking-wider border`}>
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Email Verifikasi Terkirim</span>
+              <span>{deliveredViaResend ? "Email Verifikasi Terkirim" : "Pendaftaran Berhasil Diproses"}</span>
             </div>
 
             <h2 className="text-xl font-extrabold text-[#111827]">
-              Cek Kotak Masuk Email Anda!
+              {deliveredViaResend ? "Cek Kotak Masuk Email Anda!" : "Aktivasi Akun Tapak. Anda"}
             </h2>
 
             <p className="text-xs text-[#687280] leading-relaxed">
-              Kami telah mengirimkan tautan verifikasi akun ke alamat:
-              <br />
-              <strong className="text-[#111827] text-sm">{registeredEmail}</strong>
+              {deliveredViaResend ? (
+                <>
+                  Kami telah mengirimkan tautan verifikasi akun ke alamat:
+                  <br />
+                  <strong className="text-[#111827] text-sm">{registeredEmail}</strong>
+                </>
+              ) : (
+                <>
+                  Pendaftaran akun untuk <strong className="text-[#111827]">{registeredEmail}</strong> telah dicatat ke sistem.
+                </>
+              )}
             </p>
 
             <div className="p-3.5 rounded-[12px] bg-slate-50 border border-slate-200 text-left text-xs text-[#4B5563] space-y-1.5">
               <p className="font-semibold text-[#111827]">Langkah Selanjutnya:</p>
               <ol className="list-decimal list-inside space-y-1 text-[11px]">
-                <li>Buka aplikasi email Anda (Gmail/Outlook/Yahoo).</li>
-                <li>Klik tombol <strong>&quot;Verifikasi Email Saya&quot;</strong> di dalam email dari Tapak.</li>
-                <li>Setelah terverifikasi, Anda dapat langsung menghubungi agen dan menyewa hunian.</li>
+                <li>{deliveredViaResend ? "Buka aplikasi email Anda (Gmail/Outlook/Yahoo)." : "Gunakan tautan aktivasi cepat pengujian di bawah."}</li>
+                <li>{deliveredViaResend ? "Klik tombol 'Verifikasi Email Saya' di dalam email." : "Klik link aktivasi di bawah untuk mengaktifkan status akun."}</li>
+                <li>Setelah terverifikasi, Anda dapat langsung masuk dan mengelola properti.</li>
               </ol>
             </div>
 

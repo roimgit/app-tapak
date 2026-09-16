@@ -51,6 +51,8 @@ export default function OwnerAdBookingClient() {
   // Form State
   const [selectedSlotType, setSelectedSlotType] = useState<AdSlotType>("BILLBOARD_HOME");
   const [selectedDays, setSelectedDays] = useState<number>(30);
+  const [sidePosition, setSidePosition] = useState<"LEFT" | "RIGHT" | "BOTH">("LEFT");
+  const [isExclusive, setIsExclusive] = useState<boolean>(false);
   const [startDate, setStartDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
@@ -126,10 +128,19 @@ export default function OwnerAdBookingClient() {
     return slots.find((s) => s.type === selectedSlotType) || slots[0];
   }, [slots, selectedSlotType]);
 
+  const applicableRates = useMemo(() => {
+    if (!currentSlot?.rates) return [];
+    if (selectedSlotType === "SIDE_BANNER") {
+      const filtered = currentSlot.rates.filter((r) => Boolean(r.isExclusiveSolo) === isExclusive);
+      return filtered.length > 0 ? filtered : currentSlot.rates;
+    }
+    return currentSlot.rates;
+  }, [currentSlot, selectedSlotType, isExclusive]);
+
   const currentRate = useMemo(() => {
-    if (!currentSlot?.rates) return null;
-    return currentSlot.rates.find((r) => r.days === selectedDays) || currentSlot.rates[0];
-  }, [currentSlot, selectedDays]);
+    if (!applicableRates || applicableRates.length === 0) return null;
+    return applicableRates.find((r) => r.days === selectedDays) || applicableRates[0];
+  }, [applicableRates, selectedDays]);
 
   const calculatedEndDate = useMemo(() => {
     if (!startDate) return "";
@@ -154,6 +165,8 @@ export default function OwnerAdBookingClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           slotType: selectedSlotType,
+          sidePosition,
+          isExclusive,
           ownerEmail,
           ownerName,
           title,
@@ -244,12 +257,12 @@ export default function OwnerAdBookingClient() {
               <span>Pilih Tipe Slot Iklan</span>
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Option 1: Billboard */}
               <button
                 type="button"
                 onClick={() => setSelectedSlotType("BILLBOARD_HOME")}
-                className={`p-4 rounded-[14px] border text-left transition-all cursor-pointer ${
+                className={`p-3.5 sm:p-4 rounded-[14px] border text-left transition-all cursor-pointer ${
                   selectedSlotType === "BILLBOARD_HOME"
                     ? "bg-blue-50/50 border-[#3D77EE] ring-1 ring-[#3D77EE]"
                     : "bg-slate-50 border-slate-200 hover:bg-slate-100"
@@ -257,17 +270,17 @@ export default function OwnerAdBookingClient() {
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="font-bold text-xs sm:text-sm text-[#111827]">
-                    Billboard Banner Beranda
+                    Billboard Beranda
                   </span>
                   {selectedSlotType === "BILLBOARD_HOME" && (
                     <CheckCircle2 className="w-4 h-4 text-[#3D77EE]" />
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                  Banner horizontal 16:9 di bagian atas halaman beranda. Visibilitas maksimal ke seluruh pengunjung.
+                  Banner horizontal 16:9 di halaman beranda.
                 </p>
                 <span className="text-[10px] font-bold text-[#3D77EE] mt-2 block">
-                  Mulai Rp 250.000 / 7 hari
+                  Mulai Rp 250.000 / 7 hr
                 </span>
               </button>
 
@@ -275,7 +288,7 @@ export default function OwnerAdBookingClient() {
               <button
                 type="button"
                 onClick={() => setSelectedSlotType("PROMO_POPUP")}
-                className={`p-4 rounded-[14px] border text-left transition-all cursor-pointer ${
+                className={`p-3.5 sm:p-4 rounded-[14px] border text-left transition-all cursor-pointer ${
                   selectedSlotType === "PROMO_POPUP"
                     ? "bg-blue-50/50 border-[#3D77EE] ring-1 ring-[#3D77EE]"
                     : "bg-slate-50 border-slate-200 hover:bg-slate-100"
@@ -290,13 +303,120 @@ export default function OwnerAdBookingClient() {
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                  Modal dialog interaktif yang otomatis muncul di tengah layar saat beranda dimuat. Tingkat klik tertinggi.
+                  Modal dialog interaktif yang otomatis muncul.
                 </p>
                 <span className="text-[10px] font-bold text-[#3D77EE] mt-2 block">
-                  Mulai Rp 350.000 / 7 hari
+                  Mulai Rp 350.000 / 7 hr
+                </span>
+              </button>
+
+              {/* Option 3: Side Banner (Floating Skyscraper) */}
+              <button
+                type="button"
+                onClick={() => setSelectedSlotType("SIDE_BANNER")}
+                className={`p-3.5 sm:p-4 rounded-[14px] border text-left transition-all cursor-pointer ${
+                  selectedSlotType === "SIDE_BANNER"
+                    ? "bg-blue-50/50 border-[#3D77EE] ring-1 ring-[#3D77EE]"
+                    : "bg-slate-50 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="font-bold text-xs sm:text-sm text-[#111827]">
+                    Side Banner Kanan/Kiri
+                  </span>
+                  {selectedSlotType === "SIDE_BANNER" && (
+                    <CheckCircle2 className="w-4 h-4 text-[#3D77EE]" />
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                  Banner fixed vertikal di sisi samping layar.
+                </p>
+                <span className="text-[10px] font-bold text-[#3D77EE] mt-2 block">
+                  Mulai Rp 300.000 / 7 hr
                 </span>
               </button>
             </div>
+
+            {/* Khusus SIDE_BANNER: Opsi Posisi Sisi & Opsi Fix Solo Eksklusif */}
+            {selectedSlotType === "SIDE_BANNER" && (
+              <div className="mt-4 p-4 rounded-[14px] bg-slate-50 border border-slate-200 space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#111827] mb-2">
+                    Pilih Posisi Sisi Layar:
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: "LEFT", label: "Sisi Kiri" },
+                      { id: "RIGHT", label: "Sisi Kanan" },
+                      { id: "BOTH", label: "Kedua Sisi" },
+                    ].map((pos) => (
+                      <button
+                        key={pos.id}
+                        type="button"
+                        onClick={() => setSidePosition(pos.id as any)}
+                        className={`py-2 px-3 rounded-[8px] border text-center text-xs font-bold transition cursor-pointer ${
+                          sidePosition === pos.id
+                            ? "bg-[#3D77EE] border-[#3D77EE] text-white"
+                            : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {pos.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-200/70">
+                  <label className="block text-xs font-bold text-[#111827] mb-2">
+                    Skema Penayangan Banner:
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsExclusive(false)}
+                      className={`p-3 rounded-[10px] border text-left transition cursor-pointer ${
+                        !isExclusive
+                          ? "bg-white border-[#3D77EE] ring-1 ring-[#3D77EE]"
+                          : "bg-white border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-bold text-[#111827]">
+                          Reguler (Rotasi Berganti-ganti)
+                        </span>
+                        {!isExclusive && <CheckCircle2 className="w-3.5 h-3.5 text-[#3D77EE]" />}
+                      </div>
+                      <p className="text-[10.5px] text-slate-500 leading-relaxed">
+                        Banner tampil berganti-ganti secara adil setiap beberapa detik bersama advertiser lain. Tarif lebih hemat.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsExclusive(true)}
+                      className={`p-3 rounded-[10px] border text-left transition cursor-pointer ${
+                        isExclusive
+                          ? "bg-amber-50/50 border-amber-500 ring-1 ring-amber-500"
+                          : "bg-white border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-bold text-amber-900 flex items-center gap-1">
+                          <span>Eksklusif (Fix 1 Iklan Solo)</span>
+                          <span className="text-[9px] bg-amber-200 text-amber-800 px-1 py-0.2 rounded font-black">
+                            VIP
+                          </span>
+                        </span>
+                        {isExclusive && <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />}
+                      </div>
+                      <p className="text-[10.5px] text-slate-600 leading-relaxed">
+                        Banner Anda tampil FIX sebagai 1-satunya iklan di sisi tersebut tanpa rotasi. Visibilitas maksimal bagi owner yang membayar lebih.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Step 2: Durasi & Jadwal Tayang */}
@@ -313,7 +433,7 @@ export default function OwnerAdBookingClient() {
                 Pilihan Durasi Sewa Slot:
               </label>
               <div className="grid grid-cols-3 gap-2.5">
-                {currentSlot?.rates.map((rate) => (
+                {applicableRates.map((rate) => (
                   <button
                     key={rate.days}
                     type="button"
@@ -591,6 +711,7 @@ export default function OwnerAdBookingClient() {
                 src={imageUrl}
                 alt={title}
                 fill
+                sizes="(max-width: 1024px) 100vw, 500px"
                 className="object-cover opacity-75"
                 unoptimized
               />
@@ -697,7 +818,7 @@ export default function OwnerAdBookingClient() {
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5">
                         <div className="w-12 h-8 rounded bg-slate-100 overflow-hidden relative shrink-0 border border-slate-200">
-                          <Image src={b.imageUrl} alt={b.title} fill className="object-cover" unoptimized />
+                          <Image src={b.imageUrl} alt={b.title} fill sizes="48px" className="object-cover" unoptimized />
                         </div>
                         <div className="min-w-0 max-w-xs">
                           <span className="font-bold text-[#111827] block truncate">{b.title}</span>

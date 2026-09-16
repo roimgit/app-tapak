@@ -171,6 +171,7 @@ export default function ImageUploadDropzone({
               src={currentUrl}
               alt="Pratinjau unggahan"
               fill
+              sizes="80px"
               unoptimized
               className="object-cover"
             />

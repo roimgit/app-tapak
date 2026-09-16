@@ -1,12 +1,13 @@
 import fs from "fs";
 import path from "path";
 
-export type AdSlotType = "BILLBOARD_HOME" | "PROMO_POPUP";
+export type AdSlotType = "BILLBOARD_HOME" | "PROMO_POPUP" | "SIDE_BANNER";
 
 export interface DurationRate {
   days: number;
   label: string;
   priceRupiah: number;
+  isExclusiveSolo?: boolean;
 }
 
 export interface AdSlotDefinition {
@@ -37,6 +38,8 @@ export interface AdBookingData {
   status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED";
   rejectionNote?: string | null;
   isActive: boolean;
+  isExclusive?: boolean; // True jika owner membayar lebih untuk tampil fix solo (tanpa rotasi)
+  sidePosition?: "LEFT" | "RIGHT" | "BOTH"; // Posisi banner sisi kiri atau kanan
   createdAt: string;
 }
 
@@ -67,6 +70,23 @@ export const DEFAULT_AD_SLOTS: AdSlotDefinition[] = [
       { days: 7, label: "7 Hari (1 Minggu)", priceRupiah: 350000 },
       { days: 14, label: "14 Hari (2 Minggu)", priceRupiah: 650000 },
       { days: 30, label: "30 Hari (1 Bulan Penuh)", priceRupiah: 1200000 },
+    ],
+  },
+  {
+    type: "SIDE_BANNER",
+    name: "Iklan Side Banner Kanan & Kiri (Floating Skyscraper)",
+    description:
+      "Banner vertikal fixed di sisi kanan dan kiri layar (desktop). Mengikuti pergerakan scroll pengunjung. Tersedia opsi Reguler (berganti-ganti) atau Eksklusif (Fix 1 iklan solo untuk eksposur maksimal bagi owner yang membayar lebih).",
+    dimensionLabel: "Rasio Vertikal Skyscraper (Rekomendasi 160 × 600 px)",
+    maxRotationSlots: 6,
+    isOpen: true,
+    rates: [
+      { days: 7, label: "7 Hari (Reguler - Rotasi Berganti-ganti)", priceRupiah: 300000, isExclusiveSolo: false },
+      { days: 14, label: "14 Hari (Reguler - Rotasi Berganti-ganti)", priceRupiah: 550000, isExclusiveSolo: false },
+      { days: 30, label: "30 Hari (Reguler - Rotasi Berganti-ganti)", priceRupiah: 950000, isExclusiveSolo: false },
+      { days: 7, label: "7 Hari (Eksklusif - Fix 1 Iklan Solo)", priceRupiah: 650000, isExclusiveSolo: true },
+      { days: 14, label: "14 Hari (Eksklusif - Fix 1 Iklan Solo)", priceRupiah: 1200000, isExclusiveSolo: true },
+      { days: 30, label: "30 Hari (Eksklusif - Fix 1 Iklan Solo Penuh)", priceRupiah: 2100000, isExclusiveSolo: true },
     ],
   },
 ];
@@ -136,6 +156,72 @@ export const INITIAL_AD_BOOKINGS: AdBookingData[] = [
     rejectionNote: null,
     isActive: true,
     createdAt: "2026-09-01T10:00:00.000Z",
+  },
+  {
+    id: "booking-side-pik2",
+    slotType: "SIDE_BANNER",
+    sidePosition: "LEFT",
+    isExclusive: false,
+    ownerEmail: "marketing@agungsedayu.com",
+    ownerName: "Agung Sedayu Group",
+    title: "PIK 2 Osaka Residences — Rumah 2 Lantai Siap Huni",
+    tag: "DEVELOPER RESMI",
+    subtitle: "Cicilan mulai Rp 6 Jt/bln, subsidi DP 10% & free kanopi.",
+    imageUrl: "https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=400&q=80",
+    targetUrl: "/explore?q=PIK",
+    ctaText: "Lihat Unit",
+    startDate: "2026-09-01",
+    endDate: "2026-10-30",
+    paymentSource: "PAID",
+    amountPaid: 950000,
+    status: "APPROVED",
+    rejectionNote: null,
+    isActive: true,
+    createdAt: "2026-09-01T09:00:00.000Z",
+  },
+  {
+    id: "booking-side-citragarden",
+    slotType: "SIDE_BANNER",
+    sidePosition: "LEFT",
+    isExclusive: false,
+    ownerEmail: "promotions@ciputra.com",
+    ownerName: "Ciputra Development",
+    title: "CitraGarden Serpong — Hunian Asri Dekat Stasiun Cisauk",
+    tag: "PROMO SERPONG",
+    subtitle: "Cashback sewa Rp 5 Juta & gratis IPL 1 tahun penuh.",
+    imageUrl: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=400&q=80",
+    targetUrl: "/explore?q=Serpong",
+    ctaText: "Cek Promo",
+    startDate: "2026-09-05",
+    endDate: "2026-10-20",
+    paymentSource: "PAID",
+    amountPaid: 950000,
+    status: "APPROVED",
+    rejectionNote: null,
+    isActive: true,
+    createdAt: "2026-09-05T09:00:00.000Z",
+  },
+  {
+    id: "booking-side-pakubuwono-exclusive",
+    slotType: "SIDE_BANNER",
+    sidePosition: "RIGHT",
+    isExclusive: true, // Fix 1 iklan saja bagi owner yang membayar lebih!
+    ownerEmail: "vip@pakubuwono.com",
+    ownerName: "The Pakubuwono Signature",
+    title: "The Pakubuwono Signature — Luxury Penthouse Kebayoran Baru",
+    tag: "SPONSOR EKSKLUSIF",
+    subtitle: "Private lift, panoramic view 360° & Olympic pool.",
+    imageUrl: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=400&q=80",
+    targetUrl: "/explore?slug=the-pakubuwono-signature-3br-full-furnished",
+    ctaText: "Private Survey",
+    startDate: "2026-09-01",
+    endDate: "2026-10-31",
+    paymentSource: "PAID",
+    amountPaid: 2100000,
+    status: "APPROVED",
+    rejectionNote: null,
+    isActive: true,
+    createdAt: "2026-09-01T11:00:00.000Z",
   },
 ];
 

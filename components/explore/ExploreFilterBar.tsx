@@ -74,6 +74,9 @@ export default function ExploreFilterBar({
             <option value="Kost">Kost & Co-Living</option>
             <option value="Vila">Vila</option>
             <option value="Ruko">Ruko</option>
+            <option value="Kantor">Kantor</option>
+            <option value="Gudang">Gudang</option>
+            <option value="Tanah">Tanah</option>
           </select>
 
           <select

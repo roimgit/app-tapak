@@ -111,6 +111,7 @@ export default function ArticlesClientView({ articles }: ArticlesClientViewProps
                         src={heroArticle.author.avatar}
                         alt={heroArticle.author.name}
                         fill
+                        sizes="40px"
                         className="object-cover"
                       />
                     </div>
@@ -233,6 +234,7 @@ export default function ArticlesClientView({ articles }: ArticlesClientViewProps
                         src={article.author.avatar}
                         alt={article.author.name}
                         fill
+                        sizes="32px"
                         className="object-cover"
                       />
                     </div>

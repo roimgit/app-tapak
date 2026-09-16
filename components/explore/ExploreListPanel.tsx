@@ -40,11 +40,11 @@ export default function ExploreListPanel({
 
   return (
     <div
-      className={`w-full flex flex-col h-full overflow-y-auto bg-white transition-all ${
+      className={`w-full flex flex-col h-full bg-white transition-all ${
         mobileView === "map" ? "hidden lg:flex" : "flex"
       }`}
     >
-      <div className="sticky top-0 z-20 bg-white px-3.5 sm:px-4 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between shrink-0 shadow-2xs">
+      <div className="shrink-0 z-30 bg-white px-3.5 sm:px-4 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between shadow-2xs">
         <div>
           <h2 className="text-xs sm:text-[13px] font-bold text-[#111827]">
             Daftar <span className="text-[#3D77EE]">{listings.length}</span> hunian
@@ -66,10 +66,11 @@ export default function ExploreListPanel({
         )}
       </div>
 
-      {listings.length > 0 ? (
-        <div className="pb-10">
-          {listings.map((listing) => (
-            <div key={listing.id} id={`property-card-${listing.id}`}>
+      <div className="flex-1 overflow-y-auto min-h-0">
+        {listings.length > 0 ? (
+          <div className="pb-10">
+            {listings.map((listing) => (
+              <div key={listing.id} id={`property-card-${listing.id}`}>
               <PropertyCard
                 listing={listing}
                 layout="horizontal"
@@ -96,6 +97,7 @@ export default function ExploreListPanel({
           </button>
         </div>
       )}
+      </div>
     </div>
   );
 }

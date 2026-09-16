@@ -66,6 +66,9 @@ export default function HeroSearchSection() {
                   <option value="Kost">{t("search.kost", "Kost & Co-Living")}</option>
                   <option value="Vila">Vila</option>
                   <option value="Ruko">Ruko Komersial</option>
+                  <option value="Kantor">Kantor</option>
+                  <option value="Gudang">Gudang</option>
+                  <option value="Tanah">Tanah</option>
                 </select>
               </div>
             </div>

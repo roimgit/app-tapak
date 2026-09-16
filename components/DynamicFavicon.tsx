@@ -7,50 +7,69 @@ export default function DynamicFavicon() {
   const { settings } = useSiteSettings();
 
   useEffect(() => {
-    let faviconUrl = settings?.branding?.faviconUrl;
-    if (!faviconUrl) faviconUrl = "/favicon.png";
+    const rawFaviconUrl = settings?.branding?.faviconUrl?.trim();
+    if (!rawFaviconUrl) return;
 
-    try {
-      // Browser tab tidak mendukung format .webp untuk favicon.
-      // Jika faviconUrl berformat .webp, arahkan ke /favicon.png yang telah dikonversi dari logo brand asli.
-      const finalUrl = faviconUrl.endsWith(".webp") ? "/favicon.png" : faviconUrl;
-      const type = finalUrl.endsWith(".png")
-        ? "image/png"
-        : finalUrl.endsWith(".svg")
-        ? "image/svg+xml"
-        : "image/x-icon";
+    // Helper untuk memperbarui link icon di <head> tanpa memanggil el.remove()
+    // Menghindari error React "Cannot read properties of null (reading 'removeChild')" saat navigasi
+    const updateFaviconTags = (href: string, mimeType: string) => {
+      const rels = ["icon", "shortcut icon", "apple-touch-icon"];
+      rels.forEach((rel) => {
+        let el = document.querySelector<HTMLLinkElement>(`link[rel='${rel}']`);
+        if (el) {
+          el.href = href;
+          el.type = mimeType;
+        } else {
+          el = document.createElement("link");
+          el.rel = rel;
+          el.type = mimeType;
+          el.href = href;
+          document.head.appendChild(el);
+        }
+      });
+    };
 
-      // 1. Update / buat link[rel='icon']
-      let link = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
-      if (!link) {
-        link = document.createElement("link");
-        link.rel = "icon";
-        document.head.appendChild(link);
-      }
-      link.type = type;
-      link.href = finalUrl;
-
-      // 2. Update shortcut icon
-      let shortcutLink = document.querySelector("link[rel='shortcut icon']") as HTMLLinkElement | null;
-      if (!shortcutLink) {
-        shortcutLink = document.createElement("link");
-        shortcutLink.rel = "shortcut icon";
-        document.head.appendChild(shortcutLink);
-      }
-      shortcutLink.type = type;
-      shortcutLink.href = finalUrl;
-
-      // 3. Update apple-touch-icon
-      let appleIcon = document.querySelector("link[rel='apple-touch-icon']") as HTMLLinkElement | null;
-      if (!appleIcon) {
-        appleIcon = document.createElement("link");
-        appleIcon.rel = "apple-touch-icon";
-        document.head.appendChild(appleIcon);
-      }
-      appleIcon.href = "/apple-touch-icon.png";
-    } catch {
-      // ignore
+    // Kasus 1: SVG Data URI
+    if (rawFaviconUrl.startsWith("data:image/svg")) {
+      updateFaviconTags(rawFaviconUrl, "image/svg+xml");
+      return;
     }
+
+    // Kasus 2: Gambar (WebP, PNG, JPG, SVG URL)
+    // Gunakan HTML5 Canvas untuk merender gambar ke format PNG Data URI
+    // Mengapa? Karena semua tab peramban (Chrome, Edge, Firefox, Safari) 100% mendukung PNG Data URI
+    // dan bebas dari bug cache peramban lokal sehingga tab icon langsung berubah seketika.
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, 64, 64);
+          ctx.drawImage(img, 0, 0, 64, 64);
+          const pngDataUri = canvas.toDataURL("image/png");
+          updateFaviconTags(pngDataUri, "image/png");
+        } else {
+          updateFaviconTags(`${rawFaviconUrl}?v=${Date.now()}`, "image/png");
+        }
+      } catch {
+        updateFaviconTags(`${rawFaviconUrl}?v=${Date.now()}`, "image/png");
+      }
+    };
+
+    img.onerror = () => {
+      // Fallback jika canvas terkendala cross-origin
+      const cacheBustUrl = rawFaviconUrl.includes("?")
+        ? `${rawFaviconUrl}&v=${Date.now()}`
+        : `${rawFaviconUrl}?v=${Date.now()}`;
+      updateFaviconTags(cacheBustUrl, "image/png");
+    };
+
+    img.src = rawFaviconUrl;
   }, [settings?.branding?.faviconUrl]);
 
   return null;

@@ -60,6 +60,8 @@ function LoginFormContent() {
   const [forgotError, setForgotError] = useState<string | null>(null);
   const [forgotSuccess, setForgotSuccess] = useState<string | null>(null);
   const [forgotDevLink, setForgotDevLink] = useState<string | null>(null);
+  const [forgotNotice, setForgotNotice] = useState<string | null>(null);
+  const [forgotDeliveredViaResend, setForgotDeliveredViaResend] = useState(true);
   const [forgotNotRegistered, setForgotNotRegistered] = useState(false);
 
   const redirectUrl = searchParams.get("redirect") || "/owner/dashboard";
@@ -141,6 +143,8 @@ function LoginFormContent() {
     setForgotNotRegistered(false);
     setForgotSuccess(null);
     setForgotDevLink(null);
+    setForgotNotice(null);
+    setForgotDeliveredViaResend(true);
     setIsForgotLoading(true);
 
     try {
@@ -161,9 +165,15 @@ function LoginFormContent() {
         return;
       }
 
+      setForgotDeliveredViaResend(data.deliveredViaResend !== false);
       setForgotSuccess(
-        `Tautan reset kata sandi telah dikirim ke ${data.email} melalui Resend.`
+        data.deliveredViaResend !== false
+          ? `Tautan reset kata sandi telah dikirim ke ${data.email} melalui email.`
+          : `Permintaan reset kata sandi telah diproses untuk ${data.email}.`
       );
+      if (data.notice) {
+        setForgotNotice(data.notice);
+      }
       if (data.resetLink) {
         setForgotDevLink(data.resetLink);
       }
@@ -450,15 +460,43 @@ function LoginFormContent() {
 
             {forgotSuccess ? (
               <div className="space-y-4">
-                <div className="p-3.5 rounded-[12px] bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-2">
-                  <div className="flex items-center gap-2 font-bold text-emerald-900">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Email Berhasil Terkirim!</span>
+                <div
+                  className={`p-3.5 rounded-[12px] ${
+                    forgotDeliveredViaResend
+                      ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                      : "bg-amber-50 border border-amber-200 text-amber-800"
+                  } text-xs space-y-2`}
+                >
+                  <div
+                    className={`flex items-center gap-2 font-bold ${
+                      forgotDeliveredViaResend ? "text-emerald-900" : "text-amber-900"
+                    }`}
+                  >
+                    <CheckCircle2
+                      className={`w-4 h-4 ${
+                        forgotDeliveredViaResend ? "text-emerald-600" : "text-amber-600"
+                      } shrink-0`}
+                    />
+                    <span>
+                      {forgotDeliveredViaResend
+                        ? "Email Berhasil Terkirim!"
+                        : "Permintaan Reset Diproses"}
+                    </span>
                   </div>
-                  <p className="text-[11px] text-emerald-700 leading-relaxed">
+                  <p
+                    className={`text-[11px] ${
+                      forgotDeliveredViaResend ? "text-emerald-700" : "text-amber-700"
+                    } leading-relaxed`}
+                  >
                     {forgotSuccess}
                   </p>
                 </div>
+
+                {forgotNotice && (
+                  <p className="text-[11px] text-amber-700 bg-amber-50 p-2.5 rounded-[10px] border border-amber-200 text-left">
+                    ℹ️ {forgotNotice}
+                  </p>
+                )}
 
                 {forgotDevLink && (
                   <div className="p-3 rounded-[10px] bg-blue-50 border border-blue-100 text-xs">

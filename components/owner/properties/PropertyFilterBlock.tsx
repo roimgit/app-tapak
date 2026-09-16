@@ -175,7 +175,12 @@ export default function PropertyFilterBlock({
               <option value="semua">Tipe: Semua</option>
               <option value="Rumah">Rumah</option>
               <option value="Apartemen">Apartemen</option>
-              <option value="Ruko">Ruko &amp; Komersial</option>
+              <option value="Kost">Kost &amp; Co-Living</option>
+              <option value="Vila">Vila</option>
+              <option value="Ruko">Ruko</option>
+              <option value="Kantor">Kantor</option>
+              <option value="Gudang">Gudang</option>
+              <option value="Tanah">Tanah</option>
             </select>
             <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-4 pointer-events-none text-slate-400" />
           </div>

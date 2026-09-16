@@ -151,6 +151,7 @@ export default function InteractiveMap({
         center: initialCenterRef.current,
         zoom: initialZoomRef.current,
         zoomControl: false,
+        attributionControl: false,
       });
 
       L.control.zoom({ position: "bottomright" }).addTo(map);
