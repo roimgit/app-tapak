@@ -14,7 +14,10 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 const ALLOWED_FOLDERS = new Set(["properties", "branding", "ads"]);
 
-const UPLOADS_ROOT = path.resolve(process.cwd(), "uploads");
+// Vercel menggunakan read-only filesystem di luar /tmp
+export const UPLOADS_ROOT = process.env.VERCEL
+  ? path.join("/tmp", "tapak-uploads")
+  : path.resolve(process.cwd(), "uploads");
 
 function getExtensionFromMime(mime: string): string {
   switch (mime) {

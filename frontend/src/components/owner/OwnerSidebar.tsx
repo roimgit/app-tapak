@@ -17,6 +17,7 @@ import {
   Globe,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { OWNER_COUNTS_EVENT } from "@/lib/owner-api";
 
 import OwnerSupportModal from "@/components/owner/OwnerSupportModal";
 
@@ -42,23 +43,31 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
   const isProperti = pathname.startsWith("/owner/properti") || pathname.startsWith("/owner/properties");
   const isPaketIklan = pathname === "/owner/paket-iklan";
   const isSlotIklan = pathname.startsWith("/owner/iklan");
+  const isPesan = pathname.startsWith("/owner/pesan");
+  const isKunjungan = pathname.startsWith("/owner/kunjungan");
+  const isProfil = pathname.startsWith("/owner/profil");
 
   useEffect(() => {
     if (!isAuthenticated && !user?.email) return;
     let cancelled = false;
-    fetch("/api/owner/property-count", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (cancelled || !d?.success) return;
-        setCounts({
-          propertyCount: typeof d.count === "number" ? d.count : 0,
-          unreadLeadsCount: typeof d.unreadLeadsCount === "number" ? d.unreadLeadsCount : 0,
-          visitScheduleCount: typeof d.visitScheduleCount === "number" ? d.visitScheduleCount : 0,
-        });
-      })
-      .catch(() => {});
+    const fetchCounts = () => {
+      fetch("/api/owner/property-count", { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (cancelled || !d?.success) return;
+          setCounts({
+            propertyCount: typeof d.count === "number" ? d.count : 0,
+            unreadLeadsCount: typeof d.unreadLeadsCount === "number" ? d.unreadLeadsCount : 0,
+            visitScheduleCount: typeof d.visitScheduleCount === "number" ? d.visitScheduleCount : 0,
+          });
+        })
+        .catch(() => {});
+    };
+    fetchCounts();
+    window.addEventListener(OWNER_COUNTS_EVENT, fetchCounts);
     return () => {
       cancelled = true;
+      window.removeEventListener(OWNER_COUNTS_EVENT, fetchCounts);
     };
   }, [isAuthenticated, user?.email]);
 
@@ -111,29 +120,39 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
     },
     {
       label: "Pesan & Prospek",
-      href: "/owner/dashboard#feed-wa",
+      href: "/owner/pesan",
       icon: MessageSquare,
-      isActive: false,
+      isActive: isPesan,
       badge:
         counts.unreadLeadsCount > 0
-          ? { text: counts.unreadLeadsCount.toString(), bg: "bg-slate-100 text-slate-700" }
+          ? {
+              text: counts.unreadLeadsCount.toString(),
+              bg: isPesan
+                ? "bg-white text-[#3D77EE]"
+                : "bg-slate-100 text-slate-700",
+            }
           : null,
     },
     {
       label: "Jadwal Kunjungan",
-      href: "/owner/dashboard#properti",
+      href: "/owner/kunjungan",
       icon: Calendar,
-      isActive: false,
+      isActive: isKunjungan,
       badge:
         counts.visitScheduleCount > 0
-          ? { text: counts.visitScheduleCount.toString(), bg: "bg-slate-100 text-slate-700" }
+          ? {
+              text: counts.visitScheduleCount.toString(),
+              bg: isKunjungan
+                ? "bg-white text-[#3D77EE]"
+                : "bg-slate-100 text-slate-700",
+            }
           : null,
     },
     {
       label: "Pengaturan Profil",
-      href: "/owner/dashboard#profil",
+      href: "/owner/profil",
       icon: Settings,
-      isActive: false,
+      isActive: isProfil,
       badge: null,
     },
   ];

@@ -15,6 +15,7 @@
     "build": "npm run build --workspaces",
     "build:frontend": "npm run build --workspace=frontend",
     "build:backend": "npm run build --workspace=backend",
+    "prisma:generate": "npm run prisma:generate --workspace=backend",
     "typecheck": "npm run typecheck --workspaces",
     "typecheck:frontend": "npm run typecheck --workspace=frontend",
     "typecheck:backend": "npm run typecheck --workspace=backend"

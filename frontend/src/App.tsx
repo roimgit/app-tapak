@@ -32,6 +32,9 @@ import OwnerPropertyNewPage from "@/pages/owner/OwnerPropertyNewPage";
 import OwnerPropertyEditPage from "@/pages/owner/OwnerPropertyEditPage";
 import OwnerAdBookingPage from "@/pages/owner/OwnerAdBookingPage";
 import OwnerPackagePricingPage from "@/pages/owner/OwnerPackagePricingPage";
+import OwnerLeadsPage from "@/pages/owner/OwnerLeadsPage";
+import OwnerVisitsPage from "@/pages/owner/OwnerVisitsPage";
+import OwnerProfilePage from "@/pages/owner/OwnerProfilePage";
 
 // Super Admin Studio Pages
 import AdminDashboardPage from "@/pages/admin/AdminDashboardPage";
@@ -87,6 +90,9 @@ export default function App() {
                 <Route path="properties/:id/edit" element={<OwnerPropertyEditPage />} />
                 <Route path="iklan" element={<OwnerAdBookingPage />} />
                 <Route path="paket-iklan" element={<OwnerPackagePricingPage />} />
+                <Route path="pesan" element={<OwnerLeadsPage />} />
+                <Route path="kunjungan" element={<OwnerVisitsPage />} />
+                <Route path="profil" element={<OwnerProfilePage />} />
               </Route>
 
               {/* Super Admin Studio Management Portal */}

@@ -16,7 +16,7 @@ function timingSafeStringEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(aHash, bHash);
 }
 
-function verifyPasswordHash(
+export function verifyPasswordHash(
   password: string,
   storedHash: string
 ): { valid: boolean; needsUpgrade: boolean } {

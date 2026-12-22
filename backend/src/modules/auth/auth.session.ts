@@ -25,12 +25,16 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari
 
 const ephemeralFallbackSecret = crypto.randomBytes(32).toString("hex");
 
+function isSecureRuntime(): boolean {
+  return process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+}
+
 function getSessionSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return configured;
   }
-  if (process.env.NODE_ENV === "production") {
+  if (isSecureRuntime()) {
     throw new Error(
       "SESSION_SECRET wajib dikonfigurasi (minimal 16 karakter) pada environment production."
     );
@@ -93,7 +97,7 @@ export function verifySessionToken(token: string | undefined): SessionUser | nul
 }
 
 export function getSessionCookieOptions(maxAge = SESSION_TTL_MS) {
-  const isProd = process.env.NODE_ENV === "production";
+  const isProd = isSecureRuntime();
   return {
     path: "/",
     maxAge,
@@ -109,7 +113,7 @@ export function setSessionCookie(res: Response, user: SessionUser): void {
 }
 
 export function getOAuthStateCookieOptions() {
-  const isProd = process.env.NODE_ENV === "production";
+  const isProd = isSecureRuntime();
   return {
     path: "/",
     httpOnly: true,
@@ -151,7 +155,7 @@ export function consumeAndVerifyOAuthState(
 }
 
 export function clearSessionCookies(res: Response): void {
-  const isProd = process.env.NODE_ENV === "production";
+  const isProd = isSecureRuntime();
   const opts = {
     path: "/",
     httpOnly: true,

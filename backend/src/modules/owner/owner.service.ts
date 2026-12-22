@@ -3,7 +3,7 @@ import { SessionUser } from "../auth/auth.session";
 
 const DAY_NAMES_ID = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
-function buildOwnerWhere(user: SessionUser) {
+export function buildOwnerWhere(user: SessionUser) {
   return {
     OR: [
       { owner_id: user.id },

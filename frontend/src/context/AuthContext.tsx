@@ -19,6 +19,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   user: AuthUser | null;
   login: (user: AuthUser, rememberDevice?: boolean) => void;
+  updateUser: (partial: Partial<AuthUser>) => void;
   logout: () => void;
   checkAuth: () => boolean;
 }
@@ -27,6 +28,7 @@ const AuthContext = createContext<AuthContextType>({
   isAuthenticated: false,
   user: null,
   login: () => {},
+  updateUser: () => {},
   logout: () => {},
   checkAuth: () => false,
 });
@@ -141,8 +143,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return isAuthenticated;
   };
 
+  const updateUser = (partial: Partial<AuthUser>) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const nextUser = { ...prev, ...partial };
+      try {
+        sessionStorage.setItem("tapak_owner_session", JSON.stringify(nextUser));
+        if (localStorage.getItem("tapak_remember_device") === "true") {
+          localStorage.setItem("tapak_owner_session", JSON.stringify(nextUser));
+        }
+      } catch {
+        // ignore
+      }
+      return nextUser;
+    });
+  };
+
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, logout, checkAuth }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, login, updateUser, logout, checkAuth }}>
       {children}
     </AuthContext.Provider>
   );
