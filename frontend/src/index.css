@@ -1,0 +1,364 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --primary: #3D77EE;
+    --primary-dark: #2B55AB;
+    --sky: #0EA5E9;
+    --accent-light: #93C5FD;
+    --bg-main: #F3F6FB;
+    --card-bg: #FFFFFF;
+    --text-main: #111827;
+    --text-muted: #687280;
+
+    --radius-btn: 6px;
+    --radius-card: 8px;
+    --radius-modal: 10px;
+  }
+
+  html {
+    height: 100%;
+  }
+
+  body {
+    min-height: 100%;
+    width: 100%;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    margin: 0;
+    padding: 0;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Poppins', 'Inter', sans-serif;
+  }
+}
+
+#root {
+  min-height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Custom Leaflet Map Pin & Clusters (Blue Teardrop - Tapak Standard) */
+.tapak-marker-pin {
+  width: 32px;
+  height: 32px;
+  border-radius: 50% 50% 50% 0;
+  background: #3D77EE;
+  position: absolute;
+  transform: rotate(-45deg);
+  left: 50%;
+  top: 50%;
+  margin: -16px 0 0 -16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  border: 2px solid #FFFFFF;
+}
+
+.tapak-marker-pin-inner {
+  transform: rotate(45deg);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tapak-cluster-marker {
+  background: #3D77EE;
+  color: #FFFFFF;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 4px 10px rgba(61, 119, 238, 0.35);
+}
+
+/* Real Estate Mark with Category, Price Card, and Circular Photo */
+.tapak-marker-card-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.16));
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.tapak-marker-card-pin:hover,
+.tapak-marker-card-pin.active {
+  transform: scale(1.1);
+  z-index: 1000 !important;
+}
+
+.tapak-marker-card-pin.active .tapak-marker-header-pill {
+  background: #2B55AB;
+}
+
+.tapak-marker-card-pin.active .tapak-marker-body-card {
+  border-color: #2B55AB;
+  box-shadow: 0 4px 12px rgba(43, 85, 171, 0.25);
+}
+
+.tapak-marker-card-pin.active .tapak-marker-photo-circle {
+  border-color: #3D77EE;
+  box-shadow: 0 1px 4px rgba(61, 119, 238, 0.35);
+}
+
+.tapak-marker-card-pin.active .tapak-marker-photo-pointer {
+  border-top-color: #3D77EE;
+}
+
+.tapak-marker-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 2px;
+}
+
+.tapak-marker-header-pill {
+  background: #1E3A8A;
+  color: #FFFFFF;
+  font-family: 'Inter', sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px 6px 0 0;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.tapak-marker-body-card {
+  background: #FFFFFF;
+  border: 1.5px solid #1E3A8A;
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  padding: 3px 8px 4px 8px;
+  text-align: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.tapak-marker-body-title {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1E3A8A;
+  line-height: 1.2;
+}
+
+.tapak-marker-body-sub {
+  font-family: 'Inter', sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+  color: #64748B;
+  line-height: 1.1;
+  margin-top: 1px;
+}
+
+.tapak-marker-photo-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.tapak-marker-photo-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  background: #E2E8F0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tapak-marker-photo-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tapak-marker-photo-pointer {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #FFFFFF;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.15));
+  margin-top: -1px;
+  transition: border-top-color 0.15s ease;
+}
+
+/* Custom Tapak Leaflet Popup Styling */
+.tapak-explore-popup-container .leaflet-popup-content-wrapper {
+  background: #FFFFFF !important;
+  border-radius: 16px !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.06) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.tapak-explore-popup-container .leaflet-popup-content {
+  margin: 0 !important;
+  line-height: normal !important;
+}
+
+.tapak-explore-popup-container .leaflet-popup-tip {
+  background: #FFFFFF !important;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.08) !important;
+}
+
+.tapak-explore-popup-container a.leaflet-popup-close-button {
+  top: 14px !important;
+  right: 14px !important;
+  width: 22px !important;
+  height: 22px !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(4px) !important;
+  border-radius: 50% !important;
+  color: #64748B !important;
+  font-size: 15px !important;
+  line-height: 20px !important;
+  text-align: center !important;
+  z-index: 30 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+  text-decoration: none !important;
+  transition: all 0.15s ease !important;
+  padding: 0 !important;
+}
+
+.tapak-explore-popup-container a.leaflet-popup-close-button:hover {
+  background: #FFFFFF !important;
+  color: #111827 !important;
+  transform: scale(1.06) !important;
+}
+
+/* ============================================================
+   MODERN & SLIM SCROLLBAR DESIGN SYSTEM (LINEAR / MAC STYLE)
+   ============================================================ */
+
+/* Global Universal Scrollbar Reset: Ramping & Bersih (macOS / Linear / Stripe Style) */
+*::-webkit-scrollbar,
+::-webkit-scrollbar {
+  width: 4px !important;
+  height: 4px !important;
+}
+
+*::-webkit-scrollbar-track,
+::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+*::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1 !important;
+  border-radius: 9999px !important;
+  transition: background 0.2s ease !important;
+}
+
+*::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:hover {
+  background: #3D77EE !important;
+}
+
+*::-webkit-scrollbar-button,
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+*::-webkit-scrollbar-corner,
+::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+/* Firefox standard */
+* {
+  scrollbar-width: thin !important;
+  scrollbar-color: #CBD5E1 transparent !important;
+}
+
+/* Utility: Sembunyikan scrollbar sepenuhnya (untuk pills & tabs horizontal) */
+.no-scrollbar,
+.no-scrollbar * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.no-scrollbar::-webkit-scrollbar,
+* .no-scrollbar::-webkit-scrollbar,
+.no-scrollbar *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+/* Utility: Ultra-slim light scrollbar (3.5px) untuk panel samping / drawer */
+.slim-scrollbar::-webkit-scrollbar,
+* .slim-scrollbar::-webkit-scrollbar {
+  width: 3.5px !important;
+  height: 3.5px !important;
+}
+
+.slim-scrollbar::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+.slim-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45) !important;
+  border-radius: 9999px !important;
+}
+
+.slim-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #3D77EE !important;
+}
+
+.slim-scrollbar {
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent !important;
+}
+
+/* Utility: Ultra-slim dark scrollbar (3px) untuk antarmuka gelap / viewer 360 */
+.slim-scrollbar-dark::-webkit-scrollbar,
+* .slim-scrollbar-dark::-webkit-scrollbar {
+  width: 3px !important;
+  height: 3px !important;
+}
+
+.slim-scrollbar-dark::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+.slim-scrollbar-dark::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25) !important;
+  border-radius: 9999px !important;
+}
+
+.slim-scrollbar-dark::-webkit-scrollbar-thumb:hover {
+  background: #3D77EE !important;
+}
+
+.slim-scrollbar-dark {
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent !important;
+}
+

@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tapak. — Platform Properti Modern
 
-## Getting Started
+Arsitektur aplikasi terpisah (**Decoupled Monorepo**):
+- **Frontend**: React 19 + Vite 8 + Tailwind CSS 4 + React Router v7 (`frontend/`)
+- **Backend**: Express.js + Prisma ORM (PostgreSQL & PostGIS) + TypeScript (`backend/`)
 
-First, run the development server:
+---
+
+## Dokumentasi Lengkap
+
+- **Indeks Dokumentasi**: [docs/README.md](./docs/README.md)
+- **Panduan Pengembangan Lokal**: [docs/local-development.md](./docs/local-development.md)
+- **Arsitektur Sistem**: [docs/architecture.md](./docs/architecture.md)
+- **Skema Basis Data & PostGIS**: [docs/database.md](./docs/database.md)
+- **Kontrak REST API**: [docs/api.md](./docs/api.md)
+- **Glosarium Domain**: [GLOSSARY.md](./GLOSSARY.md)
+
+---
+
+## Menjalankan Aplikasi (Development)
+
+### 1. Jalankan Seluruh Proyek dari Root
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Menjalankan Backend Express (Port 5000)
+npm run dev:backend
+
+# Menjalankan Frontend Vite (Port 5173)
+npm run dev:frontend
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Atau Masuk ke Masing-Masing Folder
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+# Frontend (React + Vite)
+cd frontend
+npm run dev
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Backend (Express API)
+cd backend
+npm run dev
+```
 
-## Learn More
+- **Frontend URL**: `http://localhost:5173`
+- **Backend API**: `http://localhost:5000` (terhubung otomatis lewat Vite Proxy di `/api`)
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Build Produksi & Typecheck
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+# Typecheck
+npm run typecheck:frontend
+npm run typecheck:backend
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# Build
+npm run build:frontend
+npm run build:backend
+```

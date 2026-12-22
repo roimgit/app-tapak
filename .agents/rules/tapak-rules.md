@@ -25,26 +25,24 @@ trigger: always_on
   * `utility_estimate`: Decimal? (estimasi utilitas)
   * `location`: Unsupported("geometry(Point, 4326)")?
 - Kueri Spasial: Wajib menggunakan `prisma.$queryRaw` dengan fungsi PostGIS `ST_MakeEnvelope` dan `ST_Contains`. Dilarang filter koordinat flat biasa.
-- Media: Semua upload gambar dioptimalkan ke WebP (maks 5MB) dan menggunakan `next/image`.
+- Media: Semua upload gambar dioptimalkan ke WebP (maks 5MB) dan dirender melalui komponen `TapakImage` (`frontend/src/components/ui/TapakImage.tsx`).
 
 ## 3. Standar Bahasa & Komponen
 - Seluruh teks antarmuka, label input, tombol, pesan validasi form, dan error handling wajib menggunakan Bahasa Indonesia baku.
 
 ## 4. Standar Clean Code & Anti-Bloat (Ketat)
 - **Zero Dead Code**: Dilarang meninggalkan variabel yang tidak terpakai, impor usang (*unused imports*), fungsi uji coba sementara, atau blok kode yang di-comment out.
-- **Prinsip DRY (Don't Repeat Yourself)**: Dilarang membuat fungsi utilitas baru jika fungsionalitas tersebut sudah ada di pustaka bawaan Next.js/JavaScript atau sudah ada di modul utilitas proyek (`lib/utils.ts`).
+- **Prinsip DRY (Don't Repeat Yourself)**: Dilarang membuat fungsi utilitas baru jika fungsionalitas tersebut sudah ada di pustaka bawaan React/Vite/JavaScript atau sudah ada di modul utilitas proyek (`lib/utils.ts`).
 - **Single Responsibility & Batas Baris**: Satu fungsi/komponen maksimal 40–60 baris. Jika fungsi terlalu panjang atau memiliki banyak tanggung jawab, pecah menjadi sub-komponen atau custom hook terpisah.
 - **Kerapian Modul**: Pisahkan dengan tegas antara:
   * Komponen UI murni (`components/ui/`)
   * Logika bisnis dan kueri data (`modules/[domain]/`)
   * Tipe data TypeScript (`packages/shared-types/` atau `types/`)
 
-## 5. Efisiensi Performa & Optimasi Frontend / Backend
-- **Server Components (RSC) First**:
-  * Default setiap komponen adalah React Server Component.
-  * Gunakan direktif `"use client"` HANYA pada komponen ujung (*leaf components*) yang benar-benar membutuhkan interaktivitas pengguna (seperti tombol aksi, input formulir, atau interaksi peta). Dilarang memasang `"use client"` di level halaman (*page-level*).
-- **Dynamic Import untuk Library Berat**:
-  * Pustaka peta (Leaflet / Mapbox) dan pustaka grafik WAJIB diimpor secara dinamis menggunakan `next/dynamic` dengan opsi `{ ssr: false }` untuk mencegah *bundle bloat* saat pertama kali halaman dimuat.
+## 5. Efisiensi Performa & Optimasi Frontend / Backend (Sesuai ADR 0001 — React 19 + Vite 8 SPA)
+- **Arsitektur Decoupled SPA + Code Splitting**:
+  * Frontend berjalan sebagai React 19 + Vite 8 SPA (`frontend/`) yang berkomunikasi dengan Express REST API (`backend/`) melalui Vite reverse proxy (`/api`).
+  * Gunakan `React.lazy` / dynamic `import()` dan `manualChunks` di `vite.config.ts` untuk pustaka berat (Leaflet, Three.js / Tour 360°, grafik) agar *initial bundle* tetap ringan.
 - **Anti-Spam Kueri Peta (Debouncing)**:
   * Event perubahan area peta (`onPan`, `onZoom`, `onBoundsChange`) WAJIB menggunakan teknik *debounce* minimal 300–400ms sebelum memanggil API pencarian ke database.
 - **No "SELECT *" / Over-fetching pada Database**:

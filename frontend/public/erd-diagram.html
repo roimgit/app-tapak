@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diagram ERD & Dokumentasi Database — Tapak.</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0B0F19; color: #F1F5F9; padding: 24px; }
+    .header { max-width: 1400px; margin: 0 auto 24px auto; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1E293B; padding-bottom: 16px; }
+    .brand { font-size: 24px; font-weight: 800; color: #3D77EE; }
+    .title { font-size: 18px; font-weight: 700; color: #FFFFFF; }
+    .btn-download { display: inline-flex; align-items: center; gap: 8px; background: #3D77EE; color: white; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 13px; transition: background 0.2s; }
+    .btn-download:hover { background: #2B55AB; }
+    .container { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+    .diagram-card { background: #151D2F; border: 1px solid #2A3B5C; border-radius: 16px; padding: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .diagram-img { width: 100%; height: auto; border-radius: 8px; display: block; }
+    .tables-grid { display: grid; grid-cols: 1; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 16px; }
+    .tbl-card { background: #151D2F; border: 1px solid #2A3B5C; border-radius: 12px; padding: 16px; }
+    .tbl-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2A3B5C; padding-bottom: 8px; margin-bottom: 12px; }
+    .tbl-name { font-size: 16px; font-weight: 700; color: #38BDF8; font-family: monospace; }
+    .tbl-badge { font-size: 11px; font-weight: 700; background: #1E293B; color: #94A3B8; padding: 3px 8px; border-radius: 4px; }
+    .field-row { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; border-bottom: 1px dashed #1E293B; }
+    .field-name { font-family: monospace; color: #FFFFFF; font-weight: 600; }
+    .field-type { color: #94A3B8; font-family: monospace; }
+    .pk { color: #F59E0B; font-weight: 700; margin-right: 6px; }
+    .fk { color: #38BDF8; font-weight: 700; margin-right: 6px; }
+    .en { color: #10B981; font-weight: 700; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="brand">Tapak.</div>
+      <div class="title">Dokumentasi Arsitektur Database & Diagram Relasi (ERD)</div>
+    </div>
+    <div style="display: flex; gap: 12px;">
+      <a href="Presentasi-Database-Tapak.pptx" download class="btn-download">📥 Download File PPTX Presentasi</a>
+      <a href="ERD-Database-Tapak.png" download class="btn-download" style="background: #1E293B; border: 1px solid #3D77EE;">🖼 Download Gambar ERD (PNG HD)</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="diagram-card">
+      <h3 style="margin-bottom: 12px; font-size: 16px; color: #38BDF8;">Peta Visual Entity Relationship Diagram (ERD)</h3>
+      <a href="ERD-Database-Tapak.png" target="_blank" title="Klik untuk memperbesar gambar">
+        <img src="ERD-Database-Tapak.png" alt="ERD Database Tapak" class="diagram-img" />
+      </a>
+      <p style="font-size: 12px; color: #94A3B8; margin-top: 10px;">Tips: Klik gambar di atas untuk membuka dalam ukuran penuh / zoom resolusi tinggi.</p>
+    </div>
+
+    <h2 style="font-size: 20px; font-weight: 700; margin-top: 12px;">Daftar Tabel & Struktur Kolom Database (Prisma + PostgreSQL)</h2>
+    
+    <div class="tables-grid">
+      <!-- users -->
+      <div class="tbl-card">
+        <div class="tbl-header">
+          <span class="tbl-name">users</span>
+          <span class="tbl-badge">Autentikasi & Akun</span>
+        </div>
+        <div class="field-row"><span class="field-name"><span class="pk">PK</span>id</span><span class="field-type">String (cuid)</span></div>
+        <div class="field-row"><span class="field-name">email</span><span class="field-type">String (UNIQUE)</span></div>
+        <div class="field-row"><span class="field-name">name, phone</span><span class="field-type">String?</span></div>
+        <div class="field-row"><span class="field-name">password_hash</span><span class="field-type">String? (bcrypt)</span></div>
+        <div class="field-row"><span class="field-name">role</span><span class="field-type">String ("USER")</span></div>
+        <div class="field-row"><span class="field-name">is_verified</span><span class="field-type">Boolean (false)</span></div>
+        <div class="field-row"><span class="field-name">created_at, updated_at</span><span class="field-type">DateTime</span></div>
+      </div>
+
+      <!-- listings -->
+      <div class="tbl-card">
+        <div class="tbl-header">
+          <span class="tbl-name">listings</span>
+          <span class="tbl-badge">Properti & PostGIS</span>
+        </div>
+        <div class="field-row"><span class="field-name"><span class="pk">PK</span>id</span><span class="field-type">String (cuid)</span></div>
+        <div class="field-row"><span class="field-name">slug</span><span class="field-type">String (UNIQUE)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">FK</span>owner_id</span><span class="field-type">String? -> users.id</span></div>
+        <div class="field-row"><span class="field-name">title, description</span><span class="field-type">String</span></div>
+        <div class="field-row"><span class="field-name">price, deposit</span><span class="field-type">Decimal(15,2)</span></div>
+        <div class="field-row"><span class="field-name">maintenance_fee (IPL)</span><span class="field-type">Decimal(15,2)?</span></div>
+        <div class="field-row"><span class="field-name">utility_estimate</span><span class="field-type">Decimal(15,2)?</span></div>
+        <div class="field-row"><span class="field-name"><span class="en">EN</span>verification_tier</span><span class="field-type">VerificationTier</span></div>
+        <div class="field-row"><span class="field-name"><span class="en">EN</span>transaction_type</span><span class="field-type">TransactionType</span></div>
+        <div class="field-row"><span class="field-name">latitude, longitude</span><span class="field-type">Float</span></div>
+        <div class="field-row"><span class="field-name" style="color: #EC4899;">location (PostGIS)</span><span class="field-type">geometry(Point, 4326)</span></div>
+        <div class="field-row"><span class="field-name">approval_status, is_available</span><span class="field-type">String, Boolean</span></div>
+      </div>
+
+      <!-- nearby_amenities -->
+      <div class="tbl-card">
+        <div class="tbl-header">
+          <span class="tbl-name">nearby_amenities</span>
+          <span class="tbl-badge">Fasilitas POI (Radius 1km)</span>
+        </div>
+        <div class="field-row"><span class="field-name"><span class="pk">PK</span>id</span><span class="field-type">String (uuid)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">FK</span>listing_id</span><span class="field-type">String -> listings.id</span></div>
+        <div class="field-row"><span class="field-name"><span class="en">EN</span>category</span><span class="field-type">AmenityCategory</span></div>
+        <div class="field-row"><span class="field-name">name, distance, duration</span><span class="field-type">String</span></div>
+        <div class="field-row"><span class="field-name">latitude, longitude</span><span class="field-type">Float</span></div>
+      </div>
+
+      <!-- subscriptions -->
+      <div class="tbl-card">
+        <div class="tbl-header">
+          <span class="tbl-name">subscriptions</span>
+          <span class="tbl-badge">Paket Kuota Iklan</span>
+        </div>
+        <div class="field-row"><span class="field-name"><span class="pk">PK</span>id</span><span class="field-type">String (cuid)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">FK</span>user_id</span><span class="field-type">String? -> users.id</span></div>
+        <div class="field-row"><span class="field-name">package_name</span><span class="field-type">String</span></div>
+        <div class="field-row"><span class="field-name">quota_total, quota_used</span><span class="field-type">Int</span></div>
+        <div class="field-row"><span class="field-name">start_date, end_date</span><span class="field-type">DateTime</span></div>
+        <div class="field-row"><span class="field-name">is_active</span><span class="field-type">Boolean (true)</span></div>
+      </div>
+
+      <!-- payments -->
+      <div class="tbl-card">
+        <div class="tbl-header">
+          <span class="tbl-name">payments</span>
+          <span class="tbl-badge">Transaksi Gateway</span>
+        </div>
+        <div class="field-row"><span class="field-name"><span class="pk">PK</span>id</span><span class="field-type">String (cuid)</span></div>
+        <div class="field-row"><span class="field-name">order_id</span><span class="field-type">String (UNIQUE)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">FK</span>user_id</span><span class="field-type">String? -> users.id</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">FK</span>subscription_id</span><span class="field-type">String? -> sub.id</span></div>
+        <div class="field-row"><span class="field-name">amount</span><span class="field-type">Decimal(15,2)</span></div>
+        <div class="field-row"><span class="field-name">payment_method</span><span class="field-type">String (QRIS, VA)</span></div>
+        <div class="field-row"><span class="field-name"><span class="en">EN</span>status</span><span class="field-type">PaymentStatus</span></div>
+      </div>
+
+      <!-- ad_bookings -->
+      <div class="tbl-card">
+        <div class="tbl-header">
+          <span class="tbl-name">ad_bookings</span>
+          <span class="tbl-badge">Slot Iklan Banner</span>
+        </div>
+        <div class="field-row"><span class="field-name"><span class="pk">PK</span>id</span><span class="field-type">String (cuid)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">FK</span>user_id</span><span class="field-type">String? -> users.id</span></div>
+        <div class="field-row"><span class="field-name">slot_type</span><span class="field-type">String (BILLBOARD)</span></div>
+        <div class="field-row"><span class="field-name">title, subtitle, tag</span><span class="field-type">String</span></div>
+        <div class="field-row"><span class="field-name">image_url, target_url</span><span class="field-type">String</span></div>
+        <div class="field-row"><span class="field-name">start_date, end_date</span><span class="field-type">DateTime</span></div>
+        <div class="field-row"><span class="field-name">amount_paid, status</span><span class="field-type">Decimal, String</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

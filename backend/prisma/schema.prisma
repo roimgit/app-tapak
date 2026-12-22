@@ -1,0 +1,232 @@
+// Prisma schema for Tapak. Backend Service
+// Sesuai dengan spesifikasi arsitektur PostGIS & Tapak Rules
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum VerificationTier {
+  NONE
+  BRONZE
+  SILVER
+  GOLD
+}
+
+enum TransactionType {
+  DISEWAKAN
+  DIJUAL
+}
+
+enum CertificateType {
+  SHM
+  SHGB
+  HGB
+  STRATA_TITLE
+  GIRIK
+  BELUM_BERSERTIFIKAT
+}
+
+enum PriceStatus {
+  NEGO
+  NETT
+}
+
+enum AmenityCategory {
+  TRANSPORT
+  EDUCATION
+  HEALTH
+  WORSHIP
+  SHOPPING
+}
+
+enum PaymentStatus {
+  PENDING
+  SETTLED
+  EXPIRED
+  FAILED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  phone         String?
+  password_hash String?
+  role          String    @default("USER")
+  is_verified   Boolean   @default(false)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  // Relasi formal ke entitas domain
+  listings      Listing[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  ad_bookings   AdBooking[]
+
+  @@map("users")
+}
+
+model Listing {
+  id                   String           @id @default(cuid())
+  title                String
+  slug                 String           @unique
+  description          String
+  price                Decimal          @db.Decimal(15, 2)
+  deposit              Decimal?         @db.Decimal(15, 2)
+  maintenance_fee      Decimal?         @db.Decimal(15, 2)
+  utility_estimate     Decimal?         @db.Decimal(15, 2)
+  verification_tier    VerificationTier @default(NONE)
+
+  // Jenis Transaksi: Sewa atau Jual-Beli
+  transaction_type     TransactionType  @default(DISEWAKAN)
+
+  // Legalitas & Status Harga (untuk listing DIJUAL)
+  certificate_type     CertificateType?
+  price_status         PriceStatus?     // NEGO atau NETT
+  payment_methods      String[]         // BISA_KPR, CASH_KERAS, CASH_BERTAHAP
+
+  property_type        String           // Apartemen, Rumah, Kost, Ruko, Vila
+  bedrooms             Int              @default(1)
+  bathrooms            Int              @default(1)
+  area_sqm             Float            // Luas Bangunan (LB) — kolom utama
+  land_area_sqm        Float?           // Luas Tanah (LT)
+  address              String
+  district             String           // Kecamatan/Area (e.g. SCBD, BSD, Setiabudi)
+  city                 String           // Jakarta Selatan, Tangerang Selatan, dll.
+
+  // Spesifikasi teknis tambahan (garasi, listrik, arah hadap, dll.) — JSON fleksibel
+  specs                Json?
+
+  // Mode Privasi & Co-Broking
+  is_private           Boolean          @default(false)
+  co_broking_enabled   Boolean          @default(false)
+  co_broking_commission Float?
+
+  latitude             Float
+  longitude            Float
+  location             Unsupported("geometry(Point, 4326)")?
+
+  images               String[]
+  amenities            String[]
+  is_available         Boolean          @default(true)
+  approval_status      String           @default("APPROVED") // PENDING, APPROVED, REJECTED
+  rejection_reason     String?
+
+  // Relasi opsional ke User pemilik listing
+  owner_id             String?
+  owner                User?            @relation(fields: [owner_id], references: [id], onDelete: SetNull)
+  owner_email          String?
+
+  nearby_amenities     NearbyAmenity[]
+
+  agent_name           String           @default("Konsultan Tapak")
+  agent_phone          String           @default("6281234567890")
+
+  created_at           DateTime         @default(now())
+  updated_at           DateTime         @updatedAt
+
+  // Indeks komposit & performa query
+  @@index([approval_status, is_available])
+  @@index([city, district])
+  @@index([price])
+  @@index([verification_tier])
+  @@index([transaction_type])
+  @@index([owner_id])
+  @@map("listings")
+}
+
+model NearbyAmenity {
+  id          String          @id @default(uuid())
+  listing_id  String
+  listing     Listing         @relation(fields: [listing_id], references: [id], onDelete: Cascade)
+  category    AmenityCategory
+  name        String
+  distance    String          // contoh: "450 m"
+  duration    String          // contoh: "5 menit jalan kaki"
+  latitude    Float
+  longitude   Float
+  created_at  DateTime        @default(now())
+
+  @@index([listing_id])
+  @@index([category])
+  @@map("nearby_amenities")
+}
+
+model Subscription {
+  id           String    @id @default(cuid())
+  user_id      String?
+  user         User?     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  package_name String
+  quota_total  Int
+  quota_used   Int       @default(0)
+  start_date   DateTime  @default(now())
+  end_date     DateTime
+  is_active    Boolean   @default(true)
+
+  payments     Payment[]
+
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  @@index([user_id])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  user_id         String?
+  user            User?         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  subscription_id String?
+  order_id        String        @unique
+  amount          Decimal       @db.Decimal(15, 2)
+  payment_method  String        // QRIS, VA_BCA, VA_MANDIRI, VA_BRI, VA_BNI, GOPAY, SHOPEEPAY
+  reference_no    String?
+  qr_content      String?       @db.Text
+  qr_url          String?       @db.Text
+  va_number       String?
+  status          PaymentStatus @default(PENDING)
+
+  subscription    Subscription? @relation(fields: [subscription_id], references: [id], onDelete: SetNull)
+
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+
+  @@index([user_id])
+  @@index([status])
+  @@map("payments")
+}
+
+model AdBooking {
+  id             String   @id @default(cuid())
+  slot_type      String   // BILLBOARD_HOME, PROMO_POPUP
+  user_id        String?
+  user           User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  owner_email    String
+  owner_name     String
+  title          String
+  tag            String?
+  subtitle       String?
+  image_url      String
+  target_url     String
+  cta_text       String   @default("Lihat Unit")
+  start_date     DateTime
+  end_date       DateTime
+  payment_source String   @default("PAID") // PAID, PACKAGE_INCLUDED
+  amount_paid    Decimal  @default(0) @db.Decimal(15, 2)
+  status         String   @default("PENDING") // PENDING, APPROVED, REJECTED, EXPIRED
+  rejection_note String?
+  is_active      Boolean  @default(true)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  @@index([slot_type, status])
+  @@index([owner_email])
+  @@index([user_id])
+  @@map("ad_bookings")
+}
