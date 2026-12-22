@@ -6,13 +6,14 @@ import { formatRupiah, formatWhatsAppUrl } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import LoginRequiredModal from "@/components/auth/LoginRequiredModal";
 import { slugifyAgent } from "@/lib/agents";
+import { trackListingLead } from "@/lib/api";
 
 interface PropertyAgentSidebarProps {
   listing: ListingItem;
 }
 
 export default function PropertyAgentSidebar({ listing }: PropertyAgentSidebarProps) {
-  const { checkAuth, isAuthenticated } = useAuth();
+  const { checkAuth, isAuthenticated, user } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
 
   const waMessage = `Halo ${listing.agent_name}, saya melihat listing "${listing.title}" di Tapak. (https://tapak.id/property/${listing.slug}). Saya ingin menanyakan ketersediaan dan menjadwalkan survey lokasi.`;
@@ -24,7 +25,13 @@ export default function PropertyAgentSidebar({ listing }: PropertyAgentSidebarPr
       setShowLoginModal(true);
       return;
     }
-    // Jika sudah login, izinkan navigasi normal ke WhatsApp
+    trackListingLead(listing.id, {
+      lead_type: "WHATSAPP_CLICK",
+      sender_name: user?.name || user?.email,
+      sender_phone: user?.phone || undefined,
+      message: `Klik WhatsApp untuk unit "${listing.title}"`,
+      tag: "#Inquiry",
+    });
     window.open(waLink, "_blank", "noopener,noreferrer");
   };
 
@@ -34,6 +41,13 @@ export default function PropertyAgentSidebar({ listing }: PropertyAgentSidebarPr
       setShowLoginModal(true);
       return;
     }
+    trackListingLead(listing.id, {
+      lead_type: "INQUIRY",
+      sender_name: user?.name || user?.email,
+      sender_phone: user?.phone || undefined,
+      message: `Klik telepon langsung untuk unit "${listing.title}"`,
+      tag: "#Telepon",
+    });
     window.location.href = `tel:${listing.agent_phone}`;
   };
 
@@ -43,6 +57,13 @@ export default function PropertyAgentSidebar({ listing }: PropertyAgentSidebarPr
       setShowLoginModal(true);
       return;
     }
+    trackListingLead(listing.id, {
+      lead_type: "VISIT_SCHEDULE",
+      sender_name: user?.name || user?.email,
+      sender_phone: user?.phone || undefined,
+      message: `Permintaan jadwal survei fisik lokasi untuk "${listing.title}"`,
+      tag: "#JadwalSurvei",
+    });
     const surveyMessage = `Halo ${listing.agent_name}, saya ingin menjadwalkan survey fisik lokasi untuk hunian "${listing.title}".`;
     window.open(formatWhatsAppUrl(listing.agent_phone, surveyMessage), "_blank", "noopener,noreferrer");
   };

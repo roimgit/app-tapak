@@ -20,54 +20,14 @@ interface SidebarAdItem {
   link: string;
 }
 
-const DEFAULT_ARTICLE_ADS: SidebarAdItem[] = [
-  {
-    id: "side-ad-pakubuwono",
-    tag: "SPONSOR EKSKLUSIF",
-    sponsorName: "The Pakubuwono Signature",
-    title: "Penthouse Mewah Jakarta Selatan — Akses Lift Privat & Kolam Renang",
-    subtitle:
-      "Bebas iuran pemeliharaan (IPL) 6 bulan pertama & voucher perabot untuk kontrak sewa 1 tahun.",
-    image:
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=600&q=80",
-    ctaText: "Lihat Detail Unit",
-    link: "/explore?slug=the-pakubuwono-signature-3br-full-furnished",
-  },
-  {
-    id: "side-ad-navapark",
-    tag: "DEVELOPER RESMI",
-    sponsorName: "Navapark BSD City",
-    title: "Cluster Lancewood — Hunian Resort Botanikal Premium",
-    subtitle:
-      "Unit sewa dan jual siap huni dengan subsidi DP 10% dan sertifikat fisik terverifikasi Gold.",
-    image:
-      "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=600&q=80",
-    ctaText: "Eksplorasi Cluster",
-    link: "/explore?q=Navapark",
-  },
-  {
-    id: "side-ad-scbd",
-    tag: "PREMIUM LIVING",
-    sponsorName: "District 8 SCBD Suites",
-    title: "Suite Eksekutif Senopati — Akses Langsung Ashta Mall",
-    subtitle:
-      "Pilihan hunian profesional di koridor finansial Jakarta dengan layanan concierge 24 jam.",
-    image:
-      "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=80",
-    ctaText: "Cek Ketersediaan",
-    link: "/explore?q=SCBD",
-  },
-];
-
 export default function ArticleSidebarAd() {
   const { settings } = useSiteSettings();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
-  // Gabungkan banner dari site settings jika tersedia
   const ads: SidebarAdItem[] = useMemo(() => {
     if (settings?.sideBanners?.items && settings.sideBanners.items.length > 0) {
-      const activeFromSettings = settings.sideBanners.items
+      return settings.sideBanners.items
         .filter((b) => b.isActive)
         .map((b) => ({
           id: b.id,
@@ -79,12 +39,8 @@ export default function ArticleSidebarAd() {
           ctaText: b.ctaText || "Lihat Unit",
           link: b.link || "/explore",
         }));
-
-      if (activeFromSettings.length > 0) {
-        return activeFromSettings;
-      }
     }
-    return DEFAULT_ARTICLE_ADS;
+    return [];
   }, [settings?.sideBanners?.items]);
 
   // Rotasi otomatis setiap 6 detik

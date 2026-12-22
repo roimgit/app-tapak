@@ -16,49 +16,6 @@ interface BannerItem {
   link: string;
 }
 
-const DEFAULT_BANNER_ADS: BannerItem[] = [
-  {
-    id: "ad-kpr-mandiri",
-    tag: "MITRA FINANSIAL",
-    partnerName: "KPR Bunga Spesial",
-    title: "Program Sewa & Bunga KPR Spesial 3.25% Bebas Biaya Admin",
-    subtitle: "Dapatkan kemudahan fasilitas pembiayaan sewa dan kepemilikan bersama mitra perbankan terverifikasi Tapak.",
-    image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1600&q=80",
-    ctaText: "Pelajari Program",
-    link: "/explore?tier=GOLD",
-  },
-  {
-    id: "ad-navapark-bsd",
-    tag: "DEVELOPER RESMI",
-    partnerName: "Navapark BSD City",
-    title: "Cluster Lancewood Navapark — Hunian Resort Botanikal Eksklusif",
-    subtitle: "Bebas iuran pemeliharaan (IPL) 6 bulan pertama & voucher perabot untuk penyewa terverifikasi.",
-    image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1600&q=80",
-    ctaText: "Lihat Unit Tersedia",
-    link: "/explore?q=Navapark",
-  },
-  {
-    id: "ad-dekoruma-living",
-    tag: "PARTNER EKSKLUSIF",
-    partnerName: "Dekoruma Home Living",
-    title: "Voucher Styling Interior & Furnitur Senilai Rp 5.000.000",
-    subtitle: "Khusus kontrak sewa minimum 1 tahun di apartemen dan rumah terverifikasi Gold & Silver.",
-    image: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1600&q=80",
-    ctaText: "Klaim Voucher",
-    link: "/paket-iklan",
-  },
-  {
-    id: "ad-district-scbd",
-    tag: "PREMIUM LIVING",
-    partnerName: "District 8 SCBD Suites",
-    title: "Suite Mewah SCBD Senopati — Akses Langsung Ashta Mall",
-    subtitle: "Pilihan unit sewa eksekutif di jantung kawasan finansial Jakarta dengan layanan concierge 24 jam.",
-    image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1600&q=80",
-    ctaText: "Eksplorasi Unit",
-    link: "/explore?q=SCBD",
-  },
-];
-
 export default function HomeBillboardBanner() {
   const { t } = useLanguage();
   const { settings } = useSiteSettings();
@@ -67,10 +24,9 @@ export default function HomeBillboardBanner() {
 
   const bannerList: BannerItem[] = useMemo(() => {
     if (settings?.billboard && settings.billboard.length > 0) {
-      const active = settings.billboard.filter((b) => b.isActive);
-      if (active.length > 0) return active;
+      return settings.billboard.filter((b) => b.isActive);
     }
-    return DEFAULT_BANNER_ADS;
+    return [];
   }, [settings?.billboard]);
 
   const totalBanners = bannerList.length;

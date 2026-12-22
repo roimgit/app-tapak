@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { SiteSettings, DEFAULT_SITE_SETTINGS } from "@/lib/site-settings";
+import { SiteSettings, EMPTY_SITE_SETTINGS } from "@/lib/site-settings";
 
 interface SiteSettingsContextType {
   settings: SiteSettings;
@@ -12,7 +12,7 @@ interface SiteSettingsContextType {
 }
 
 const SiteSettingsContext = createContext<SiteSettingsContextType>({
-  settings: DEFAULT_SITE_SETTINGS,
+  settings: EMPTY_SITE_SETTINGS,
   isLoading: true,
   refreshSettings: async () => {},
   updateSettings: async () => false,
@@ -29,12 +29,11 @@ export function SiteSettingsProvider({
   initialSettings?: SiteSettings;
 }) {
   const [settings, setSettings] = useState<SiteSettings>(
-    cachedSiteSettings || initialSettings || DEFAULT_SITE_SETTINGS
+    cachedSiteSettings || initialSettings || EMPTY_SITE_SETTINGS
   );
   const [isLoading, setIsLoading] = useState(!cachedSiteSettings && !initialSettings);
 
   const fetchSettings = useCallback(async () => {
-    // Hindari re-fetch jika sudah ada di cache browser memory
     if (cachedSiteSettings) return;
 
     try {
@@ -60,12 +59,14 @@ export function SiteSettingsProvider({
   const updateSettings = async (newSettings: Partial<SiteSettings>): Promise<boolean> => {
     try {
       const res = await fetch("/api/admin/settings", {
-        method: "POST",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(newSettings),
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        cachedSiteSettings = data.settings;
         setSettings(data.settings);
         return true;
       }
@@ -80,9 +81,11 @@ export function SiteSettingsProvider({
     try {
       const res = await fetch("/api/admin/settings", {
         method: "DELETE",
+        credentials: "include",
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        cachedSiteSettings = data.settings;
         setSettings(data.settings);
         return true;
       }

@@ -47,7 +47,7 @@ export default function ListingModerationClient() {
   const fetchModerationListings = useCallback(async () => {
     try {
       const url = activeTab === "ALL" ? "/api/admin/listings/moderation" : `/api/admin/listings/moderation?status=${activeTab}`;
-      const res = await fetch(url);
+      const res = await fetch(url, { credentials: "include" });
       const json = await res.json();
       if (json.success) {
         setListings(json.data || []);
@@ -65,7 +65,7 @@ export default function ListingModerationClient() {
   useEffect(() => {
     let isMounted = true;
     const url = activeTab === "ALL" ? "/api/admin/listings/moderation" : `/api/admin/listings/moderation?status=${activeTab}`;
-    fetch(url)
+    fetch(url, { credentials: "include" })
       .then((res) => res.json())
       .then((json) => {
         if (!isMounted) return;
@@ -92,6 +92,7 @@ export default function ListingModerationClient() {
       const res = await fetch("/api/admin/listings/moderation", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ id: listing.id, action: "APPROVE" }),
       });
       const data = await res.json();
@@ -121,6 +122,7 @@ export default function ListingModerationClient() {
       const res = await fetch("/api/admin/listings/moderation", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           id: selectedListing.id,
           action: "REJECT",

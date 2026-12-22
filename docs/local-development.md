@@ -41,10 +41,23 @@ Jangan pernah meng-commit file `.env*` atau nilai kredensial ke repositori Git.
 - `ADMIN_PASSWORD` — Kata sandi akun `SUPER_ADMIN` (wajib diisi agar login Super Admin aktif; tidak ada fallback hardcoded)
 - `SESSION_SECRET` — Kunci rahasia minimal 16 karakter untuk penandatanganan HMAC-SHA256 cookie sesi `tapak_session` (`HttpOnly`)
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` — Kredensial Google OAuth 2.0 (opsional)
+- `KAKAO_CLIENT_ID` — REST API Key dari aplikasi Kakao Developers (wajib jika mengaktifkan Login KakaoTalk)
+- `KAKAO_CLIENT_SECRET` — Client Secret Kakao Login (opsional, isi hanya jika fitur Client Secret diaktifkan di konsol Kakao)
+- `KAKAO_REDIRECT_URI` — URL callback Kakao OAuth (default `${FRONTEND_APP_URL}/api/auth/kakao/callback`)
+- `KAKAO_SCOPES` — Daftar scope tambahan dipisah spasi/koma (opsional, misal `profile_nickname account_email`)
 - `RESEND_API_KEY` — API key layanan email Resend (opsional)
 
 ### 3.2 `.env` (Root) & `frontend/.env`
 Seluruh secret server-side dibatasi hanya di `backend/.env`. Pada arsitektur Vite SPA saat ini, file `.env` root dan `frontend/.env` hanya boleh memuat variabel publik berawalan `VITE_` jika dibutuhkan oleh browser.
+
+### 3.3 Panduan Setup Login KakaoTalk (`developers.kakao.com`)
+1. Masuk ke [Kakao Developers](https://developers.kakao.com) dan buat aplikasi baru (atau pilih aplikasi Tapak.).
+2. Buka **App Settings -> App Keys**, salin **REST API Key** ke `KAKAO_CLIENT_ID` di `backend/.env`.
+3. Buka **Product Settings -> Kakao Login**, aktifkan **Kakao Login**, lalu tambahkan **Redirect URI**:
+   - Lokal: `http://localhost:5173/api/auth/kakao/callback`
+   - Produksi: `https://<domain-anda>/api/auth/kakao/callback`
+4. (Opsional) Pada **Product Settings -> Kakao Login -> Security**, jika mengaktifkan **Client Secret**, salin nilainya ke `KAKAO_CLIENT_SECRET` di `backend/.env`.
+5. Pada **Consent Items**, aktifkan minimal **Nickname (`profile_nickname`)** dan opsional **Email (`account_email`)**; jika pengguna tidak membagikan email, backend otomatis membuat alamat internal deterministik `kakao_<id>@users.tapak.local`.
 
 ---
 

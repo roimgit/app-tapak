@@ -7,6 +7,7 @@ import {
   googleAuthHandler,
   googleCallbackHandler,
 } from "./auth.controller";
+import { kakaoAuthHandler, kakaoCallbackHandler } from "./kakao.oauth";
 
 const router = Router();
 
@@ -19,5 +20,10 @@ router.post("/logout", logoutHandler);
 router.get("/google", googleAuthHandler);
 router.get("/google/callback", googleCallbackHandler);
 router.get("/callback/google", googleCallbackHandler);
+
+// KakaoTalk OAuth 2.0 Endpoints
+router.get("/kakao", kakaoAuthHandler);
+router.get("/kakao/callback", kakaoCallbackHandler);
+router.get("/callback/kakao", kakaoCallbackHandler);
 
 export default router;

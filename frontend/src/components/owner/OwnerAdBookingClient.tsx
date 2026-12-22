@@ -39,8 +39,8 @@ const PRESET_BANNER_IMAGES = [
 
 export default function OwnerAdBookingClient() {
   const { user } = useAuth();
-  const ownerEmail = user?.email || "owner_demo@tapak.id";
-  const ownerName = user?.name || ownerEmail.split("@")[0];
+  const ownerEmail = user?.email || "";
+  const ownerName = user?.name || (ownerEmail ? ownerEmail.split("@")[0] : "Mitra Tapak");
 
   const [slots, setSlots] = useState<AdSlotDefinition[]>([]);
   const [myBookings, setMyBookings] = useState<AdBookingData[]>([]);
@@ -79,8 +79,10 @@ export default function OwnerAdBookingClient() {
   const loadData = useCallback(async () => {
     try {
       const [resSlots, resMy] = await Promise.all([
-        fetch("/api/ads/slots").then((r) => r.json()),
-        fetch(`/api/ads/bookings?ownerEmail=${encodeURIComponent(ownerEmail)}`).then((r) => r.json()),
+        fetch("/api/ads/slots", { credentials: "include" }).then((r) => r.json()),
+        fetch(`/api/ads/bookings?ownerEmail=${encodeURIComponent(ownerEmail)}`, {
+          credentials: "include",
+        }).then((r) => r.json()),
       ]);
 
       if (resSlots.success && Array.isArray(resSlots.data)) {
@@ -99,8 +101,10 @@ export default function OwnerAdBookingClient() {
   useEffect(() => {
     let isMounted = true;
     Promise.all([
-      fetch("/api/ads/slots").then((r) => r.json()),
-      fetch(`/api/ads/bookings?ownerEmail=${encodeURIComponent(ownerEmail)}`).then((r) => r.json()),
+      fetch("/api/ads/slots", { credentials: "include" }).then((r) => r.json()),
+      fetch(`/api/ads/bookings?ownerEmail=${encodeURIComponent(ownerEmail)}`, {
+        credentials: "include",
+      }).then((r) => r.json()),
     ])
       .then(([resSlots, resMy]) => {
         if (!isMounted) return;
@@ -163,6 +167,7 @@ export default function OwnerAdBookingClient() {
       const res = await fetch("/api/ads/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           slotType: selectedSlotType,
           sidePosition,

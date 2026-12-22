@@ -26,7 +26,7 @@ export default function SandboxPayPage() {
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
 
   useEffect(() => {
-    fetch(`/api/payment/status?orderId=${orderId}`)
+    fetch(`/api/payment/status?orderId=${orderId}`, { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
@@ -51,6 +51,7 @@ export default function SandboxPayPage() {
       const res = await fetch("/api/payment/status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ orderId }),
       });
 

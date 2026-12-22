@@ -1,7 +1,7 @@
 import { prisma } from "../../config/prisma";
 import { ListingItem, ListingFilters, BoundsFilter } from "../../types";
-import { AmenityCategory, Prisma, TransactionType, VerificationTier } from "@prisma/client";
-import { BACKEND_MOCK_LISTINGS } from "../../data/mock-listings";
+import { AmenityCategory, LeadType, Prisma, TransactionType, VerificationTier } from "@prisma/client";
+import { SessionUser, isAdminRole } from "../auth/auth.session";
 
 const MAX_LISTING_LIMIT = 50;
 
@@ -16,7 +16,6 @@ const ALL_PROPERTY_CATEGORIES = [
   "Tanah",
 ] as const;
 
-// Field ramping untuk daftar kartu & pin peta (No Over-fetching: tanpa description, specs, amenities, dan tanpa array images penuh)
 const SELECTIVE_LISTING_CARD_FIELDS = {
   id: true,
   title: true,
@@ -49,7 +48,6 @@ const SELECTIVE_LISTING_CARD_FIELDS = {
   updated_at: true,
 } as const;
 
-// Field lengkap khusus halaman detail properti (GET /listings/:slug)
 const SELECTIVE_LISTING_DETAIL_FIELDS = {
   ...SELECTIVE_LISTING_CARD_FIELDS,
   description: true,
@@ -63,10 +61,7 @@ const SELECTIVE_LISTING_DETAIL_FIELDS = {
   owner_email: true,
 } as const;
 
-export function mapDatabaseRecordToListingItem(
-  record: any,
-  slimCard = false
-): ListingItem {
+export function mapDatabaseRecordToListingItem(record: any, slimCard = false): ListingItem {
   const images = Array.isArray(record.images) ? record.images : [];
   return {
     ...record,
@@ -96,310 +91,445 @@ export function mapDatabaseRecordToListingItem(
   };
 }
 
-function filterMockListings(
-  items: ListingItem[],
-  filters?: ListingFilters,
-  bounds?: BoundsFilter
-): ListingItem[] {
-  return items
-    .filter((item) => {
-      if (!item.is_available || (item.approval_status && item.approval_status !== "APPROVED")) {
-        return false;
-      }
-      if (bounds) {
-        if (
-          item.latitude < bounds.minLat ||
-          item.latitude > bounds.maxLat ||
-          item.longitude < bounds.minLng ||
-          item.longitude > bounds.maxLng
-        ) {
-          return false;
-        }
-      }
-      if (filters?.property_type && filters.property_type !== "Semua") {
-        if (item.property_type.toLowerCase() !== filters.property_type.toLowerCase()) {
-          return false;
-        }
-      }
-      if (filters?.transaction_type && item.transaction_type !== filters.transaction_type) {
-        return false;
-      }
-      if (filters?.verification_tier && item.verification_tier !== filters.verification_tier) {
-        return false;
-      }
-      if (filters?.city) {
-        const cityQ = filters.city.toLowerCase();
-        if (!item.city.toLowerCase().includes(cityQ)) return false;
-      }
-      if (filters?.bedrooms !== undefined && item.bedrooms < filters.bedrooms) {
-        return false;
-      }
-      if (filters?.min_price !== undefined && item.price < filters.min_price) {
-        return false;
-      }
-      if (filters?.max_price !== undefined && item.price > filters.max_price) {
-        return false;
-      }
-      if (filters?.query) {
-        const q = filters.query.toLowerCase();
-        const hit =
-          item.title.toLowerCase().includes(q) ||
-          item.city.toLowerCase().includes(q) ||
-          item.district.toLowerCase().includes(q) ||
-          item.address.toLowerCase().includes(q);
-        if (!hit) return false;
-      }
-      return true;
-    })
-    .slice(0, MAX_LISTING_LIMIT)
-    .map((item) => mapDatabaseRecordToListingItem(item, true));
+function buildSpatialWhereConditions(
+  filters: ListingFilters | undefined,
+  bounds: BoundsFilter
+): Prisma.Sql[] {
+  const conditions: Prisma.Sql[] = [
+    Prisma.sql`is_available = true`,
+    Prisma.sql`approval_status = 'APPROVED'`,
+    Prisma.sql`location IS NOT NULL`,
+    Prisma.sql`ST_Contains(
+      ST_MakeEnvelope(${bounds.minLng}, ${bounds.minLat}, ${bounds.maxLng}, ${bounds.maxLat}, 4326),
+      location
+    )`,
+  ];
+
+  if (filters?.property_type && filters.property_type !== "Semua") {
+    conditions.push(Prisma.sql`property_type = ${filters.property_type}`);
+  }
+  if (filters?.city) {
+    conditions.push(Prisma.sql`city ILIKE ${`%${filters.city}%`}`);
+  }
+  if (filters?.transaction_type) {
+    conditions.push(
+      Prisma.sql`transaction_type = ${filters.transaction_type}::tapak."TransactionType"`
+    );
+  }
+  if (filters?.verification_tier) {
+    conditions.push(
+      Prisma.sql`verification_tier = ${filters.verification_tier}::tapak."VerificationTier"`
+    );
+  }
+  if (filters?.bedrooms !== undefined) {
+    conditions.push(Prisma.sql`bedrooms >= ${filters.bedrooms}`);
+  }
+  if (filters?.min_price !== undefined) {
+    conditions.push(Prisma.sql`price >= ${filters.min_price}`);
+  }
+  if (filters?.max_price !== undefined) {
+    conditions.push(Prisma.sql`price <= ${filters.max_price}`);
+  }
+  if (filters?.query) {
+    const pattern = `%${filters.query}%`;
+    conditions.push(
+      Prisma.sql`(title ILIKE ${pattern} OR city ILIKE ${pattern} OR district ILIKE ${pattern} OR address ILIKE ${pattern})`
+    );
+  }
+  return conditions;
 }
 
 export async function getListingsService(
   filters?: ListingFilters,
   bounds?: BoundsFilter
 ): Promise<ListingItem[]> {
-  try {
-    if (bounds) {
-      const conditions: Prisma.Sql[] = [
-        Prisma.sql`is_available = true`,
-        Prisma.sql`approval_status = 'APPROVED'`,
-        Prisma.sql`location IS NOT NULL`,
-        Prisma.sql`ST_Contains(
-          ST_MakeEnvelope(${bounds.minLng}, ${bounds.minLat}, ${bounds.maxLng}, ${bounds.maxLat}, 4326),
-          location
-        )`,
-      ];
-
-      if (filters?.property_type && filters.property_type !== "Semua") {
-        conditions.push(Prisma.sql`property_type = ${filters.property_type}`);
-      }
-      if (filters?.city) {
-        const cityPattern = `%${filters.city}%`;
-        conditions.push(Prisma.sql`city ILIKE ${cityPattern}`);
-      }
-      if (filters?.transaction_type) {
-        conditions.push(Prisma.sql`transaction_type = ${filters.transaction_type}::"TransactionType"`);
-      }
-      if (filters?.verification_tier) {
-        conditions.push(Prisma.sql`verification_tier = ${filters.verification_tier}::"VerificationTier"`);
-      }
-      if (filters?.bedrooms !== undefined) {
-        conditions.push(Prisma.sql`bedrooms >= ${filters.bedrooms}`);
-      }
-      if (filters?.min_price !== undefined) {
-        conditions.push(Prisma.sql`price >= ${filters.min_price}`);
-      }
-      if (filters?.max_price !== undefined) {
-        conditions.push(Prisma.sql`price <= ${filters.max_price}`);
-      }
-      if (filters?.query) {
-        const searchPattern = `%${filters.query}%`;
-        conditions.push(
-          Prisma.sql`(title ILIKE ${searchPattern} OR city ILIKE ${searchPattern} OR district ILIKE ${searchPattern} OR address ILIKE ${searchPattern})`
-        );
-      }
-
-      const rawResults = await prisma.$queryRaw<any[]>`
-        SELECT
-          id, title, slug,
-          price::float as price,
-          deposit::float as deposit,
-          maintenance_fee::float as maintenance_fee,
-          utility_estimate::float as utility_estimate,
-          verification_tier, transaction_type, certificate_type, price_status,
-          property_type, bedrooms, bathrooms,
-          area_sqm, land_area_sqm, address, district, city,
-          is_private, latitude, longitude, images[1:1] as images,
-          is_available, approval_status,
-          agent_name, agent_phone, created_at, updated_at
-        FROM listings
-        WHERE ${Prisma.join(conditions, " AND ")}
-        ORDER BY created_at DESC
-        LIMIT ${MAX_LISTING_LIMIT}
-      `;
-
-      return (rawResults || []).map((row) => mapDatabaseRecordToListingItem(row, true));
-    }
-
-    const dbListings = await prisma.listing.findMany({
-      where: {
-        is_available: true,
-        approval_status: "APPROVED",
-        ...(filters?.query && {
-          OR: [
-            { title: { contains: filters.query, mode: "insensitive" } },
-            { city: { contains: filters.query, mode: "insensitive" } },
-            { district: { contains: filters.query, mode: "insensitive" } },
-            { address: { contains: filters.query, mode: "insensitive" } },
-          ],
-        }),
-        ...(filters?.city && { city: { contains: filters.city, mode: "insensitive" } }),
-        ...(filters?.property_type &&
-          filters.property_type !== "Semua" && { property_type: filters.property_type }),
-        ...(filters?.transaction_type && { transaction_type: filters.transaction_type }),
-        ...(filters?.verification_tier && { verification_tier: filters.verification_tier }),
-        ...(filters?.bedrooms !== undefined && { bedrooms: { gte: filters.bedrooms } }),
-        ...(filters?.max_price !== undefined && { price: { lte: filters.max_price } }),
-        ...(filters?.min_price !== undefined && { price: { gte: filters.min_price } }),
-      },
-      select: SELECTIVE_LISTING_CARD_FIELDS,
-      take: MAX_LISTING_LIMIT,
-      orderBy: { created_at: "desc" },
-    });
-
-    return dbListings.map((row) => mapDatabaseRecordToListingItem(row, true));
-  } catch {
-    console.warn("[ListingsService] Database unreachable, beralih ke fallback data mock properti.");
-    return filterMockListings(BACKEND_MOCK_LISTINGS, filters, bounds);
+  if (bounds) {
+    const conditions = buildSpatialWhereConditions(filters, bounds);
+    const rawResults = await prisma.$queryRaw<any[]>`
+      SELECT
+        id, title, slug,
+        price::float as price,
+        deposit::float as deposit,
+        maintenance_fee::float as maintenance_fee,
+        utility_estimate::float as utility_estimate,
+        verification_tier, transaction_type, certificate_type, price_status,
+        property_type, bedrooms, bathrooms,
+        area_sqm, land_area_sqm, address, district, city,
+        is_private, latitude, longitude, images[1:1] as images,
+        is_available, approval_status,
+        agent_name, agent_phone, created_at, updated_at
+      FROM tapak.listings
+      WHERE ${Prisma.join(conditions, " AND ")}
+      ORDER BY created_at DESC
+      LIMIT ${MAX_LISTING_LIMIT}
+    `;
+    return (rawResults || []).map((row) => mapDatabaseRecordToListingItem(row, true));
   }
+
+  const dbListings = await prisma.listing.findMany({
+    where: {
+      is_available: true,
+      approval_status: "APPROVED",
+      ...(filters?.query && {
+        OR: [
+          { title: { contains: filters.query, mode: "insensitive" } },
+          { city: { contains: filters.query, mode: "insensitive" } },
+          { district: { contains: filters.query, mode: "insensitive" } },
+          { address: { contains: filters.query, mode: "insensitive" } },
+        ],
+      }),
+      ...(filters?.city && { city: { contains: filters.city, mode: "insensitive" } }),
+      ...(filters?.property_type &&
+        filters.property_type !== "Semua" && { property_type: filters.property_type }),
+      ...(filters?.transaction_type && { transaction_type: filters.transaction_type }),
+      ...(filters?.verification_tier && { verification_tier: filters.verification_tier }),
+      ...(filters?.bedrooms !== undefined && { bedrooms: { gte: filters.bedrooms } }),
+      ...(filters?.max_price !== undefined && { price: { lte: filters.max_price } }),
+      ...(filters?.min_price !== undefined && { price: { gte: filters.min_price } }),
+    },
+    select: SELECTIVE_LISTING_CARD_FIELDS,
+    take: MAX_LISTING_LIMIT,
+    orderBy: { created_at: "desc" },
+  });
+
+  return dbListings.map((row) => mapDatabaseRecordToListingItem(row, true));
 }
 
-export async function getListingBySlugService(slug: string): Promise<ListingItem | null> {
-  try {
-    const item = await prisma.listing.findUnique({
-      where: { slug },
-      select: SELECTIVE_LISTING_DETAIL_FIELDS,
-    });
-    return item ? mapDatabaseRecordToListingItem(item, false) : null;
-  } catch {
-    console.warn(`[ListingsService] Database unreachable untuk ${slug}, beralih ke fallback data mock.`);
-    const found = BACKEND_MOCK_LISTINGS.find((l) => l.slug === slug || l.id === slug);
-    return found || null;
-  }
+export async function getListingBySlugService(slugOrId: string): Promise<ListingItem | null> {
+  const item = await prisma.listing.findFirst({
+    where: {
+      OR: [{ slug: slugOrId }, { id: slugOrId }],
+    },
+    select: {
+      ...SELECTIVE_LISTING_DETAIL_FIELDS,
+      nearby_amenities: true,
+    },
+  });
+  return item ? mapDatabaseRecordToListingItem(item, false) : null;
 }
 
-export async function createListingService(data: any): Promise<ListingItem> {
-  const {
-    title,
-    description,
-    price,
-    deposit,
-    maintenance_fee,
-    utility_estimate,
-    verification_tier = "SILVER",
-    transaction_type = "DISEWAKAN",
-    certificate_type,
-    price_status,
-    payment_methods = [],
-    property_type,
-    bedrooms = 1,
-    bathrooms = 1,
-    area_sqm = 36,
-    land_area_sqm,
-    address,
-    district,
-    city,
-    latitude,
-    longitude,
-    images = [],
-    amenities = [],
-    agent_name = "Mitra Pemilik Tapak",
-    agent_phone = "6281234567890",
-    nearby_amenities = [],
-    specs,
-    is_private = false,
-    co_broking_enabled = false,
-    co_broking_commission,
-    owner_id,
-    owner_email,
-  } = data;
+const VALID_AMENITY_CATEGORIES: Record<string, AmenityCategory> = {
+  TRANSPORT: AmenityCategory.TRANSPORT,
+  EDUCATION: AmenityCategory.EDUCATION,
+  HEALTH: AmenityCategory.HEALTH,
+  WORSHIP: AmenityCategory.WORSHIP,
+  SHOPPING: AmenityCategory.SHOPPING,
+};
 
-  const numLat = Number(latitude);
-  const numLng = Number(longitude);
-
+function buildSlug(title: string): string {
   const cleanBase = String(title)
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
-  const randomSuffix = Math.random().toString(36).substring(2, 7);
-  const slug = `${cleanBase || "properti"}-${randomSuffix}`;
+  const suffix = Math.random().toString(36).substring(2, 7);
+  return `${cleanBase || "properti"}-${suffix}`;
+}
 
-  return await prisma.$transaction(async (tx) => {
+export async function createListingService(data: any): Promise<ListingItem> {
+  const numLat = Number(data.latitude);
+  const numLng = Number(data.longitude);
+  const slug = buildSlug(data.title);
+
+  return prisma.$transaction(async (tx) => {
     const created = await tx.listing.create({
       data: {
-        title: String(title).trim(),
+        title: String(data.title).trim(),
         slug,
         description:
-          description ||
-          `Unit ${title} berlokasi strategis di kawasan ${district}, ${city}. Terawat dengan baik, berfasilitas lengkap, dan siap huni.`,
-        price: Number(price),
-        deposit: deposit ? Number(deposit) : null,
-        maintenance_fee: maintenance_fee ? Number(maintenance_fee) : null,
-        utility_estimate: utility_estimate ? Number(utility_estimate) : null,
-        verification_tier: verification_tier as VerificationTier,
-        transaction_type: transaction_type as TransactionType,
-        certificate_type: certificate_type ?? null,
-        price_status: price_status ?? null,
-        payment_methods: Array.isArray(payment_methods) ? payment_methods : [],
-        property_type: String(property_type),
-        bedrooms: Math.max(1, Number(bedrooms) || 1),
-        bathrooms: Math.max(1, Number(bathrooms) || 1),
-        area_sqm: Number(area_sqm) || 36,
-        land_area_sqm: land_area_sqm ? Number(land_area_sqm) : null,
-        address: String(address).trim(),
-        district: String(district).trim(),
-        city: String(city).trim(),
+          data.description ||
+          `Unit ${data.title} berlokasi strategis di kawasan ${data.district}, ${data.city}.`,
+        price: Number(data.price),
+        deposit: data.deposit ? Number(data.deposit) : null,
+        maintenance_fee: data.maintenance_fee ? Number(data.maintenance_fee) : null,
+        utility_estimate: data.utility_estimate ? Number(data.utility_estimate) : null,
+        verification_tier: (data.verification_tier || "SILVER") as VerificationTier,
+        transaction_type: (data.transaction_type || "DISEWAKAN") as TransactionType,
+        certificate_type: data.certificate_type ?? null,
+        price_status: data.price_status ?? null,
+        payment_methods: Array.isArray(data.payment_methods) ? data.payment_methods : [],
+        property_type: String(data.property_type),
+        bedrooms: Math.max(0, Number(data.bedrooms) ?? 1),
+        bathrooms: Math.max(0, Number(data.bathrooms) ?? 1),
+        area_sqm: Number(data.area_sqm) || 36,
+        land_area_sqm: data.land_area_sqm ? Number(data.land_area_sqm) : null,
+        address: String(data.address).trim(),
+        district: String(data.district).trim(),
+        city: String(data.city).trim(),
         latitude: numLat,
         longitude: numLng,
-        images:
-          Array.isArray(images) && images.length > 0
-            ? images
-            : [
-                "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&auto=format&fit=crop&q=80",
-              ],
-        amenities: Array.isArray(amenities) ? amenities : [],
-        specs: specs ?? undefined,
-        is_private: Boolean(is_private),
-        co_broking_enabled: Boolean(co_broking_enabled),
-        co_broking_commission: co_broking_commission ? Number(co_broking_commission) : null,
+        images: Array.isArray(data.images) ? data.images : [],
+        amenities: Array.isArray(data.amenities) ? data.amenities : [],
+        specs: data.specs ?? undefined,
+        is_private: Boolean(data.is_private),
+        co_broking_enabled: Boolean(data.co_broking_enabled),
+        co_broking_commission: data.co_broking_commission
+          ? Number(data.co_broking_commission)
+          : null,
         is_available: false,
         approval_status: "PENDING",
         rejection_reason: null,
-        owner_id: owner_id ? String(owner_id) : undefined,
-        owner_email: owner_email ? String(owner_email).trim().toLowerCase() : null,
-        agent_name: String(agent_name).trim(),
-        agent_phone: String(agent_phone).trim(),
+        owner_id: data.owner_id ? String(data.owner_id) : undefined,
+        owner_email: data.owner_email ? String(data.owner_email).trim().toLowerCase() : null,
+        agent_name: String(data.agent_name || "Mitra Pemilik Tapak").trim(),
+        agent_phone: String(data.agent_phone || "6281234567890").trim(),
       },
     });
 
     await tx.$executeRaw`
-      UPDATE listings
+      UPDATE tapak.listings
       SET location = ST_SetSRID(ST_MakePoint(${numLng}, ${numLat}), 4326)
       WHERE id = ${created.id}
     `;
 
-    if (Array.isArray(nearby_amenities) && nearby_amenities.length > 0) {
-      const validCategories: Record<string, AmenityCategory> = {
-        TRANSPORT: AmenityCategory.TRANSPORT,
-        EDUCATION: AmenityCategory.EDUCATION,
-        HEALTH: AmenityCategory.HEALTH,
-        WORSHIP: AmenityCategory.WORSHIP,
-        SHOPPING: AmenityCategory.SHOPPING,
-      };
+    const nearby = Array.isArray(data.nearby_amenities) ? data.nearby_amenities : [];
+    const amenitiesData = nearby
+      .filter((a: any) => a?.name && a?.category)
+      .map((a: any) => ({
+        listing_id: created.id,
+        category: VALID_AMENITY_CATEGORIES[a.category] || AmenityCategory.TRANSPORT,
+        name: String(a.name),
+        distance: String(a.distance || a.distanceFormatted || "500 m"),
+        duration: String(a.duration || a.durationFormatted || "6 menit jalan kaki"),
+        latitude: Number(a.latitude || numLat),
+        longitude: Number(a.longitude || numLng),
+      }));
 
-      const amenitiesData = nearby_amenities
-        .filter((a) => a && a.name && a.category)
-        .map((a) => ({
-          listing_id: created.id,
-          category: validCategories[a.category] || AmenityCategory.TRANSPORT,
-          name: String(a.name),
-          distance: String(a.distance || a.distanceFormatted || "500 m"),
-          duration: String(a.duration || a.durationFormatted || "6 menit jalan kaki"),
-          latitude: Number(a.latitude || numLat),
-          longitude: Number(a.longitude || numLng),
-        }));
-
-      if (amenitiesData.length > 0) {
-        await tx.nearbyAmenity.createMany({
-          data: amenitiesData,
-        });
-      }
+    if (amenitiesData.length > 0) {
+      await tx.nearbyAmenity.createMany({ data: amenitiesData });
     }
 
     return mapDatabaseRecordToListingItem(created, false);
+  });
+}
+
+function assertListingOwnership(
+  listing: { owner_id: string | null; owner_email: string | null },
+  authUser: SessionUser
+): boolean {
+  if (isAdminRole(authUser.role)) return true;
+  if (listing.owner_id && listing.owner_id === authUser.id) return true;
+  if (listing.owner_email && listing.owner_email.toLowerCase() === authUser.email.toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
+export async function updateListingService(
+  id: string,
+  data: any,
+  authUser: SessionUser
+): Promise<{ listing: ListingItem; staged: boolean }> {
+  const existing = await prisma.listing.findUnique({
+    where: { id },
+    select: { id: true, owner_id: true, owner_email: true, approval_status: true, specs: true },
+  });
+  if (!existing) {
+    throw Object.assign(new Error("Listing tidak ditemukan."), { status: 404 });
+  }
+  if (!assertListingOwnership(existing, authUser)) {
+    throw Object.assign(new Error("Anda tidak memiliki izin mengubah listing ini."), { status: 403 });
+  }
+
+  const isStagedUpdate = existing.approval_status === "APPROVED" && !isAdminRole(authUser.role);
+  if (isStagedUpdate) {
+    const existingSpecs =
+      existing.specs && typeof existing.specs === "object" && !Array.isArray(existing.specs)
+        ? (existing.specs as Record<string, unknown>)
+        : {};
+    const updated = await prisma.listing.update({
+      where: { id },
+      data: {
+        specs: {
+          ...existingSpecs,
+          has_pending_update: true,
+          pending_update: {
+            title: data.title,
+            description: data.description,
+            price: data.price !== undefined ? Number(data.price) : undefined,
+            address: data.address,
+            district: data.district,
+            city: data.city,
+            images: data.images,
+            amenities: data.amenities,
+          },
+        } as any,
+      },
+      select: SELECTIVE_LISTING_DETAIL_FIELDS,
+    });
+    return { listing: mapDatabaseRecordToListingItem(updated, false), staged: true };
+  }
+
+  const numLat = data.latitude !== undefined ? Number(data.latitude) : undefined;
+  const numLng = data.longitude !== undefined ? Number(data.longitude) : undefined;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.listing.update({
+      where: { id },
+      data: {
+        ...(data.title && { title: String(data.title).trim() }),
+        ...(data.description !== undefined && { description: String(data.description) }),
+        ...(data.price !== undefined && { price: Number(data.price) }),
+        ...(data.deposit !== undefined && { deposit: data.deposit ? Number(data.deposit) : null }),
+        ...(data.maintenance_fee !== undefined && {
+          maintenance_fee: data.maintenance_fee ? Number(data.maintenance_fee) : null,
+        }),
+        ...(data.utility_estimate !== undefined && {
+          utility_estimate: data.utility_estimate ? Number(data.utility_estimate) : null,
+        }),
+        ...(data.property_type && { property_type: String(data.property_type) }),
+        ...(data.transaction_type && { transaction_type: data.transaction_type as TransactionType }),
+        ...(data.bedrooms !== undefined && { bedrooms: Math.max(0, Number(data.bedrooms)) }),
+        ...(data.bathrooms !== undefined && { bathrooms: Math.max(0, Number(data.bathrooms)) }),
+        ...(data.area_sqm !== undefined && { area_sqm: Number(data.area_sqm) }),
+        ...(data.land_area_sqm !== undefined && {
+          land_area_sqm: data.land_area_sqm ? Number(data.land_area_sqm) : null,
+        }),
+        ...(data.address && { address: String(data.address).trim() }),
+        ...(data.district && { district: String(data.district).trim() }),
+        ...(data.city && { city: String(data.city).trim() }),
+        ...(numLat !== undefined && { latitude: numLat }),
+        ...(numLng !== undefined && { longitude: numLng }),
+        ...(Array.isArray(data.images) && { images: data.images }),
+        ...(Array.isArray(data.amenities) && { amenities: data.amenities }),
+        ...(data.specs !== undefined && { specs: data.specs }),
+        ...(existing.approval_status === "REJECTED" && {
+          approval_status: "PENDING",
+          rejection_reason: null,
+        }),
+      },
+      select: SELECTIVE_LISTING_DETAIL_FIELDS,
+    });
+
+    if (numLat !== undefined && numLng !== undefined) {
+      await tx.$executeRaw`
+        UPDATE tapak.listings
+        SET location = ST_SetSRID(ST_MakePoint(${numLng}, ${numLat}), 4326)
+        WHERE id = ${id}
+      `;
+    }
+    return row;
+  });
+
+  return { listing: mapDatabaseRecordToListingItem(updated, false), staged: false };
+}
+
+export async function toggleListingAvailabilityService(
+  id: string,
+  isAvailable: boolean,
+  authUser: SessionUser
+): Promise<ListingItem> {
+  const existing = await prisma.listing.findUnique({
+    where: { id },
+    select: { id: true, owner_id: true, owner_email: true },
+  });
+  if (!existing) {
+    throw Object.assign(new Error("Listing tidak ditemukan."), { status: 404 });
+  }
+  if (!assertListingOwnership(existing, authUser)) {
+    throw Object.assign(new Error("Anda tidak memiliki izin mengubah status listing ini."), {
+      status: 403,
+    });
+  }
+
+  const updated = await prisma.listing.update({
+    where: { id },
+    data: { is_available: isAvailable },
+    select: SELECTIVE_LISTING_CARD_FIELDS,
+  });
+  return mapDatabaseRecordToListingItem(updated, true);
+}
+
+export async function deleteListingService(id: string, authUser: SessionUser): Promise<void> {
+  const existing = await prisma.listing.findUnique({
+    where: { id },
+    select: { id: true, owner_id: true, owner_email: true },
+  });
+  if (!existing) {
+    throw Object.assign(new Error("Listing tidak ditemukan."), { status: 404 });
+  }
+  if (!assertListingOwnership(existing, authUser)) {
+    throw Object.assign(new Error("Anda tidak memiliki izin menghapus listing ini."), {
+      status: 403,
+    });
+  }
+  await prisma.listing.delete({ where: { id } });
+}
+
+export async function recordListingViewService(
+  listingId: string,
+  viewerKey?: string
+): Promise<void> {
+  const listing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    select: { id: true },
+  });
+  if (!listing) {
+    throw Object.assign(new Error("Listing tidak ditemukan."), { status: 404 });
+  }
+
+  if (viewerKey) {
+    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+    const recent = await prisma.listingView.findFirst({
+      where: {
+        listing_id: listingId,
+        viewer_key: viewerKey,
+        viewed_at: { gte: fiveMinAgo },
+      },
+      select: { id: true },
+    });
+    if (recent) return;
+  }
+
+  await prisma.listingView.create({
+    data: {
+      listing_id: listingId,
+      viewer_key: viewerKey ?? null,
+    },
+  });
+}
+
+export async function recordListingLeadService(
+  listingId: string,
+  input: {
+    lead_type?: LeadType;
+    sender_name?: string;
+    sender_phone?: string;
+    message?: string;
+    tag?: string;
+    visit_date?: string;
+  }
+) {
+  const listing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    select: { id: true, title: true, owner_id: true, owner_email: true },
+  });
+  if (!listing) {
+    throw Object.assign(new Error("Listing tidak ditemukan."), { status: 404 });
+  }
+
+  const leadType = input.lead_type || LeadType.WHATSAPP_CLICK;
+  const defaultTag =
+    leadType === LeadType.VISIT_SCHEDULE ? "#JadwalSurvei" : "#Inquiry";
+  const defaultMessage =
+    leadType === LeadType.VISIT_SCHEDULE
+      ? `Permintaan jadwal survei lokasi untuk unit ${listing.title}.`
+      : `Menghubungi agen via WhatsApp terkait unit ${listing.title}.`;
+
+  return prisma.leadInquiry.create({
+    data: {
+      listing_id: listing.id,
+      owner_id: listing.owner_id,
+      owner_email: listing.owner_email,
+      lead_type: leadType,
+      sender_name: input.sender_name?.trim() || "Pengunjung Tapak",
+      sender_phone: input.sender_phone?.trim() || null,
+      message: input.message?.trim() || defaultMessage,
+      tag: input.tag?.trim() || defaultTag,
+      visit_date: input.visit_date ? new Date(input.visit_date) : null,
+      status: leadType === LeadType.VISIT_SCHEDULE ? "SCHEDULED" : "UNREAD",
+    },
   });
 }
 
@@ -409,30 +539,16 @@ export async function getCategoryCountsService(): Promise<Record<string, number>
     counts[cat] = 0;
   }
 
-  try {
-    const groups = await prisma.listing.groupBy({
-      by: ["property_type"],
-      _count: {
-        id: true,
-      },
-      where: {
-        is_available: true,
-        approval_status: "APPROVED",
-      },
-    });
+  const groups = await prisma.listing.groupBy({
+    by: ["property_type"],
+    _count: { id: true },
+    where: { is_available: true, approval_status: "APPROVED" },
+  });
 
-    for (const g of groups) {
-      if (g.property_type && g.property_type in counts) {
-        counts[g.property_type] = g._count.id;
-      }
+  for (const g of groups) {
+    if (g.property_type && g.property_type in counts) {
+      counts[g.property_type] = g._count.id;
     }
-  } catch {
-    console.warn("[ListingsService] Database unreachable for category counts, beralih ke hitungan data mock.");
-    BACKEND_MOCK_LISTINGS.forEach((item) => {
-      if (item.property_type && item.property_type in counts) {
-        counts[item.property_type]++;
-      }
-    });
   }
 
   return counts;

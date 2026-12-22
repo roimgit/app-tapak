@@ -138,7 +138,7 @@ export default function DraggableLocationMap({
 
   return (
     <div className="relative w-full h-[360px] rounded-[18px] overflow-hidden border border-slate-200/80 bg-slate-100 shadow-inner group/map">
-      <div ref={mapContainerRef} className="w-full h-full z-0" />
+      <div ref={mapContainerRef} translate="no" className="notranslate w-full h-full z-0" />
 
       {/* Info Petunjuk Kiri Bawah */}
       <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm text-[11px] text-slate-600 flex items-center gap-1.5">

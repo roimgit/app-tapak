@@ -77,7 +77,7 @@ export default function PropertyForm({ mode = "create", initialData }: PropertyF
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isEdit = mode === "edit";
-  const isAdmin = user?.role === "SUPER_ADMIN" || user?.email === "admin@admin.com";
+  const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
   const packageName = user?.activePackage || "Belum Berlangganan";
   const pkgLower = (user?.activePackage || "").toLowerCase();
   const isSingle = pkgLower.includes("single");
@@ -164,22 +164,7 @@ export default function PropertyForm({ mode = "create", initialData }: PropertyF
   );
 
   // Fasilitas Unit Global & State Tambah Fasilitas Baru
-  const [allAmenities, setAllAmenities] = useState<AmenityItem[]>([
-    { id: "ac", name: "AC Dingin", icon: "Wind" },
-    { id: "wifi", name: "WiFi Cepat", icon: "Wifi" },
-    { id: "pool", name: "Kolam Renang", icon: "Waves" },
-    { id: "gym", name: "Pusat Kebugaran / Gym", icon: "Dumbbell" },
-    { id: "parking", name: "Slot Parkir Mobil", icon: "Car" },
-    { id: "kitchen", name: "Kitchen Set", icon: "Utensils" },
-    { id: "security", name: "Keamanan 24 Jam & CCTV", icon: "ShieldCheck" },
-    { id: "balcony", name: "Balkon", icon: "Sun" },
-    { id: "water_heater", name: "Water Heater", icon: "Droplets" },
-    { id: "washing_machine", name: "Mesin Cuci", icon: "Shirt" },
-    { id: "lift_card", name: "Kartu Akses Lift", icon: "KeyRound" },
-    { id: "smart_home", name: "Smart Home System", icon: "Zap" },
-    { id: "rooftop", name: "Rooftop Terrace", icon: "Sun" },
-    { id: "garden", name: "Taman Pribadi", icon: "Trees" },
-  ]);
+  const [allAmenities, setAllAmenities] = useState<AmenityItem[]>([]);
 
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>(
     initialData?.amenities || ["AC Dingin", "WiFi Cepat", "Kitchen Set", "Keamanan 24 Jam & CCTV"]
@@ -210,7 +195,7 @@ export default function PropertyForm({ mode = "create", initialData }: PropertyF
   useEffect(() => {
     async function loadGlobalAmenities() {
       try {
-        const res = await fetch("/api/amenities");
+        const res = await fetch("/api/amenities", { credentials: "include" });
         if (res.ok) {
           const json = await res.json();
           if (json?.amenities && Array.isArray(json.amenities) && json.amenities.length > 0) {
@@ -237,6 +222,7 @@ export default function PropertyForm({ mode = "create", initialData }: PropertyF
       const res = await fetch("/api/amenities", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           name: newAmenityName.trim(),
           icon: selectedIconKey,
@@ -685,6 +671,7 @@ export default function PropertyForm({ mode = "create", initialData }: PropertyF
 
         const res = await fetch("/api/upload", {
           method: "POST",
+          credentials: "include",
           body: uploadData,
         });
 
@@ -827,7 +814,7 @@ export default function PropertyForm({ mode = "create", initialData }: PropertyF
         amenities: selectedAmenities,
         agent_name: user?.name || formData.agent_name || "Mitra Pemilik Tapak",
         agent_phone: formData.agent_phone || "6281234567890",
-        owner_email: user?.email ? user.email.toLowerCase().trim() : "admin@admin.com",
+        owner_email: user?.email ? user.email.toLowerCase().trim() : undefined,
         nearby_amenities: chosenAmenities.map((a) => ({
           category: a.category,
           name: a.name,
@@ -844,6 +831,7 @@ export default function PropertyForm({ mode = "create", initialData }: PropertyF
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(payload),
       });
 

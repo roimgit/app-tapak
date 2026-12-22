@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ListingItem, TransactionType, VerificationTier } from "@/lib/types";
 import { fetchCategoryCounts, fetchListings } from "@/lib/api";
-import { MOCK_LISTINGS } from "@/lib/mock-data";
 import {
   MarketplaceFilters,
   MarketplaceSort,
@@ -194,7 +193,6 @@ export function useMarketplaceListings() {
 
   const availableCities = useMemo(() => {
     const citySet = new Set<string>();
-    MOCK_LISTINGS.forEach((item) => item.city && citySet.add(item.city));
     rawListings.forEach((item) => item.city && citySet.add(item.city));
     return Array.from(citySet).sort((a, b) => a.localeCompare(b, "id"));
   }, [rawListings]);

@@ -223,7 +223,7 @@ function getCategorySvg(category: string): string {
   return (
     <div className={`relative isolate w-full ${heightClass} rounded-[18px] overflow-hidden border border-[#E2E8F0] bg-slate-50 flex flex-col`}>
       {/* Map Root Div */}
-      <div ref={mapContainerRef} className="w-full h-full z-0" />
+      <div ref={mapContainerRef} translate="no" className="notranslate w-full h-full z-0" />
 
       {/* Floating Property Label */}
       <div className="absolute top-3.5 left-3.5 z-[400] bg-white px-3 py-2 rounded-xl border border-[#E2E8F0] shadow-2xs pointer-events-none flex items-center gap-2">

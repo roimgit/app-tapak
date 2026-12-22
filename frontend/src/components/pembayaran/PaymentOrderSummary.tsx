@@ -132,7 +132,7 @@ export default function PaymentOrderSummary({
               <h2 className="text-lg font-bold text-[#111827]">Rincian Tagihan</h2>
             </div>
             <span className="text-xs font-mono font-bold bg-blue-50 text-[#3D77EE] px-2.5 py-1 rounded-[8px] border border-blue-100">
-              #TPK-SUB-9942
+              {plan.id.toUpperCase()}
             </span>
           </div>
 

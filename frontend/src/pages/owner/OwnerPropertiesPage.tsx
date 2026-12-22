@@ -3,7 +3,7 @@ import PropertyTopHeader from "@/components/owner/properties/PropertyTopHeader";
 import PropertyListClient from "@/components/owner/properties/PropertyListClient";
 import type { PropertyData } from "@/components/owner/properties/PropertyCardRow";
 import { useAuth } from "@/context/AuthContext";
-import { fetchListings } from "@/lib/api";
+import { fetchOwnerDashboard } from "@/lib/api";
 import { formatRupiah } from "@/lib/utils";
 
 export default function OwnerPropertiesPage() {
@@ -11,15 +11,29 @@ export default function OwnerPropertiesPage() {
   const [properties, setProperties] = useState<PropertyData[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const ownerEmail = user?.email || "admin@admin.com";
+  const ownerEmail = user?.email || "";
 
   useEffect(() => {
-    fetchListings()
-      .then((listings) => {
-        const formatted: PropertyData[] = listings.map((item, index) => {
+    let cancelled = false;
+    fetchOwnerDashboard()
+      .then((dashboard) => {
+        if (cancelled) return;
+        const formatted: PropertyData[] = (dashboard.properties || []).map((item, index) => {
+          const isPending = item.approval_status === "PENDING";
+          const isRejected = item.approval_status === "REJECTED";
           const isAvailable = item.is_available !== false;
-          const status = !isAvailable ? "tersewa" : "aktif";
-          const statusText = !isAvailable ? "Tidak Aktif" : "Aktif / Tayang";
+          const status: PropertyData["status"] = isPending
+            ? "review"
+            : isRejected || !isAvailable
+              ? "tersewa"
+              : "aktif";
+          const statusText = isPending
+            ? "Menunggu Kurasi"
+            : isRejected
+              ? "Perlu Revisi"
+              : !isAvailable
+                ? "Tidak Aktif"
+                : "Aktif / Tayang";
 
           const pType =
             item.property_type === "Rumah" || item.property_type === "Ruko"
@@ -44,29 +58,39 @@ export default function OwnerPropertiesPage() {
             }`,
             status,
             statusText,
-            statusNote: `Diperbarui ${new Date().toLocaleDateString("id-ID", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}`,
+            statusNote: `Diperbarui ${new Date(item.updated_at || Date.now()).toLocaleDateString(
+              "id-ID",
+              { day: "numeric", month: "short", year: "numeric" }
+            )}`,
             tier: (item.verification_tier as PropertyData["tier"]) || "SILVER",
-            views: 120 + ((index * 37) % 800),
-            leads: 4 + ((index * 7) % 25),
-            score: 85 + (index % 12),
-            scoreLabel: "Optimal",
+            views: item.views_count || 0,
+            leads: item.leads_count || 0,
+            score: item.approval_status === "APPROVED" ? 92 : 75,
+            scoreLabel: item.approval_status === "APPROVED" ? "Optimal" : "Menunggu",
             slug: item.slug,
           };
         });
         setProperties(formatted);
       })
-      .catch((err) => console.error("Gagal memuat listing:", err))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch((err) => console.error("Gagal memuat listing milik Anda:", err))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email]);
 
   return (
     <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
       <PropertyTopHeader totalCount={properties.length} />
-      <PropertyListClient initialProperties={properties} ownerEmail={ownerEmail} />
+      {loading ? (
+        <div className="bg-white rounded-[18px] p-12 text-center border border-slate-200/80 text-xs text-slate-500">
+          Memuat daftar properti Anda...
+        </div>
+      ) : (
+        <PropertyListClient initialProperties={properties} ownerEmail={ownerEmail} />
+      )}
     </main>
   );
 }

@@ -12,7 +12,7 @@ import NearbyAmenities from "@/components/property/NearbyAmenities";
 import PropertyTestimonialsSection from "@/components/property/PropertyTestimonialsSection";
 import Tour360Section from "@/components/tour360/Tour360Section";
 import AgentOtherListings from "@/components/property/AgentOtherListings";
-import { fetchListingBySlug } from "@/lib/api";
+import { fetchListingBySlug, trackListingView } from "@/lib/api";
 import { ListingItem } from "@/lib/types";
 
 export default function PropertyDetailPage() {
@@ -26,6 +26,12 @@ export default function PropertyDetailPage() {
     fetchListingBySlug(slug)
       .then((data) => {
         setListing(data);
+        if (data?.id) {
+          trackListingView(data.id);
+        }
+      })
+      .catch(() => {
+        setListing(null);
       })
       .finally(() => {
         setIsLoading(false);

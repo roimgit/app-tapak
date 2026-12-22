@@ -7,7 +7,7 @@ import ActivePropertiesTable from "@/components/owner/ActivePropertiesTable";
 import RecentLeadsFeed from "@/components/owner/RecentLeadsFeed";
 import BillingHistorySection from "@/components/owner/BillingHistorySection";
 import { useAuth } from "@/context/AuthContext";
-import { fetchListings } from "@/lib/api";
+import { fetchOwnerDashboard, OwnerDashboardResponse } from "@/lib/api";
 import { formatRupiah } from "@/lib/utils";
 
 export default function OwnerDashboardPage() {
@@ -16,61 +16,55 @@ export default function OwnerDashboardPage() {
   const orderId = searchParams.get("orderId");
   const { user } = useAuth();
 
-  const [activePropertiesData, setActivePropertiesData] = useState<any[]>([]);
-  const [payments, setPayments] = useState<any[]>([]);
+  const [dashboard, setDashboard] = useState<OwnerDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const ownerName = user?.name || (user?.email ? user.email.split("@")[0] : "Mitra Pemilik");
-  const packageName = user?.activePackage || "Paket Multi-Lapak";
-  const quotaTotal = user?.quotaTotal || 5;
 
   useEffect(() => {
-    fetchListings()
-      .then((listings) => {
-        const ownerEmail = user?.email || "admin@admin.com";
-        const ownerListings = listings.filter(
-          (l) => !l.owner_email || l.owner_email.toLowerCase() === ownerEmail.toLowerCase()
-        );
-
-        const formatted = (ownerListings.length > 0 ? ownerListings : listings.slice(0, 4)).map(
-          (l, idx) => ({
-            id: l.id,
-            title: l.title,
-            specs: `${l.district}, ${l.city} • ${l.area_sqm} m²`,
-            type: l.property_type === "Rumah" ? "rumah" : "apartemen",
-            price: formatRupiah(l.price),
-            pricePeriod: "/ bulan",
-            daysRemaining: 30 - ((idx * 4) % 20),
-            waContacts: 18 + idx * 6,
-            imageUrl:
-              l.images?.[0] ||
-              "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=600&auto=format&fit=crop&q=80",
-          })
-        );
-        setActivePropertiesData(formatted);
+    let cancelled = false;
+    fetchOwnerDashboard()
+      .then((data) => {
+        if (!cancelled) setDashboard(data);
       })
-      .catch((err) => console.error("Error loading listings:", err))
-      .finally(() => setLoading(false));
+      .catch((err) => console.error("Error loading owner dashboard:", err))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email]);
 
-    // Riwayat pembayaran
-    setPayments([
-      {
-        id: "pay-1",
-        order_id: "TPK-SUB-9942",
-        amount: 220890,
-        payment_method: "QRIS INSTANT",
-        status: "SETTLED",
-        created_at: new Date(),
-      },
-    ]);
-  }, [user]);
-
-  const quotaUsed = activePropertiesData.length > 0 ? Math.min(activePropertiesData.length, quotaTotal) : 3;
+  const subscription = dashboard?.subscription ?? null;
+  const quotaTotal = subscription?.quota_total ?? 0;
+  const quotaUsed = subscription?.quota_used ?? (dashboard?.properties?.length || 0);
   const quotaAvailable = Math.max(0, quotaTotal - quotaUsed);
+
+  const activePropertiesData = (dashboard?.properties || []).map((l) => ({
+    id: l.id,
+    title: l.title,
+    specs: `${l.district}, ${l.city} • ${l.area_sqm} m²`,
+    type: (l.property_type === "Rumah" ? "rumah" : "apartemen") as "rumah" | "apartemen",
+    price: formatRupiah(l.price),
+    pricePeriod: l.transaction_type === "DIJUAL" ? "" : "/ bulan",
+    daysRemaining: subscription?.remaining_days ?? 0,
+    waContacts: l.leads_count || 0,
+    imageUrl:
+      l.images?.[0] ||
+      "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=600&auto=format&fit=crop&q=80",
+  }));
+
+  const endDateFormatted = subscription?.end_date
+    ? new Date(subscription.end_date).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : undefined;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-8">
-      {/* Banner Konfirmasi Pembayaran Sukses */}
       {isPaymentSuccess && (
         <div className="p-4 sm:p-5 rounded-[18px] bg-emerald-500 text-white shadow-lg shadow-emerald-500/10 animate-in fade-in slide-in-from-top-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -98,33 +92,43 @@ export default function OwnerDashboardPage() {
         </div>
       )}
 
-      {/* 1. Header Area & Banner Notifikasi */}
-      <DashboardHeaderArea ownerName={ownerName} quotaAvailable={quotaAvailable} />
-
-      {/* 2. Hero Card: WIDGET STATUS KUOTA LAPAK AKTIF */}
-      <QuotaStatusHeroCard
-        packageName={packageName}
-        quotaTotal={quotaTotal}
-        quotaUsed={quotaUsed}
-        remainingDays={24}
-        endDateFormatted="2 Oktober 2026"
+      <DashboardHeaderArea
+        ownerName={ownerName}
+        quotaAvailable={quotaAvailable}
+        packageName={subscription?.package_name ?? null}
+        endDateFormatted={endDateFormatted}
       />
 
-      {/* 3. Row Metrik KPI: Leads WhatsApp, Tayangan, Status Distribusi */}
-      <KpiPerformanceRow />
+      <QuotaStatusHeroCard
+        hasActiveSubscription={Boolean(subscription)}
+        packageName={subscription?.package_name}
+        quotaTotal={quotaTotal}
+        quotaUsed={quotaUsed}
+        remainingDays={subscription?.remaining_days ?? 0}
+        endDateFormatted={endDateFormatted}
+        loading={loading}
+      />
 
-      {/* 4. Grid Utama: Tabel Properti Tayang (8 cols) & Feed Leads WhatsApp (4 cols) */}
+      <KpiPerformanceRow kpi={dashboard?.kpi} />
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8">
           <ActivePropertiesTable initialProperties={activePropertiesData} />
         </div>
         <div className="lg:col-span-4">
-          <RecentLeadsFeed />
+          <RecentLeadsFeed
+            leads={dashboard?.recentLeads || []}
+            unreadCount={dashboard?.sidebarCounts?.unreadLeadsCount || 0}
+          />
         </div>
       </div>
 
-      {/* 5. Riwayat Tagihan & Pembayaran Otomatis */}
-      <BillingHistorySection payments={payments} />
+      <BillingHistorySection
+        payments={(dashboard?.payments || []).map((p) => ({
+          ...p,
+          created_at: new Date(p.created_at),
+        }))}
+      />
     </div>
   );
 }

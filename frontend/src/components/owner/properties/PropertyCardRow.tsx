@@ -282,6 +282,7 @@ export default function PropertyCardRow({
                     await fetch(`/api/listings/${property.id}`, {
                       method: "PATCH",
                       headers: { "Content-Type": "application/json" },
+                      credentials: "include",
                       body: JSON.stringify({ is_available: nextVal }),
                     });
                   } catch (err) {

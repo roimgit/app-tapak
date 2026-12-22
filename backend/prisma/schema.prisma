@@ -2,13 +2,15 @@
 // Sesuai dengan spesifikasi arsitektur PostGIS & Tapak Rules
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
 }
 
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
+  schemas   = ["tapak"]
 }
 
 enum VerificationTier {
@@ -16,11 +18,15 @@ enum VerificationTier {
   BRONZE
   SILVER
   GOLD
+
+  @@schema("tapak")
 }
 
 enum TransactionType {
   DISEWAKAN
   DIJUAL
+
+  @@schema("tapak")
 }
 
 enum CertificateType {
@@ -30,11 +36,15 @@ enum CertificateType {
   STRATA_TITLE
   GIRIK
   BELUM_BERSERTIFIKAT
+
+  @@schema("tapak")
 }
 
 enum PriceStatus {
   NEGO
   NETT
+
+  @@schema("tapak")
 }
 
 enum AmenityCategory {
@@ -43,6 +53,8 @@ enum AmenityCategory {
   HEALTH
   WORSHIP
   SHOPPING
+
+  @@schema("tapak")
 }
 
 enum PaymentStatus {
@@ -50,11 +62,31 @@ enum PaymentStatus {
   SETTLED
   EXPIRED
   FAILED
+
+  @@schema("tapak")
+}
+
+enum LeadType {
+  WHATSAPP_CLICK
+  INQUIRY
+  VISIT_SCHEDULE
+
+  @@schema("tapak")
+}
+
+enum LeadStatus {
+  UNREAD
+  REPLIED
+  SCHEDULED
+  DONE
+
+  @@schema("tapak")
 }
 
 model User {
   id            String    @id @default(cuid())
   email         String    @unique
+  kakao_id      String?   @unique
   name          String?
   phone         String?
   password_hash String?
@@ -64,12 +96,14 @@ model User {
   updated_at    DateTime  @updatedAt
 
   // Relasi formal ke entitas domain
-  listings      Listing[]
-  subscriptions Subscription[]
-  payments      Payment[]
-  ad_bookings   AdBooking[]
+  listings       Listing[]
+  subscriptions  Subscription[]
+  payments       Payment[]
+  ad_bookings    AdBooking[]
+  lead_inquiries LeadInquiry[]
 
   @@map("users")
+  @@schema("tapak")
 }
 
 model Listing {
@@ -124,6 +158,10 @@ model Listing {
   owner_email          String?
 
   nearby_amenities     NearbyAmenity[]
+  lead_inquiries       LeadInquiry[]
+  listing_views        ListingView[]
+  testimonials         Testimonial[]
+  review_promo         ReviewPromoConfig?
 
   agent_name           String           @default("Konsultan Tapak")
   agent_phone          String           @default("6281234567890")
@@ -139,6 +177,7 @@ model Listing {
   @@index([transaction_type])
   @@index([owner_id])
   @@map("listings")
+  @@schema("tapak")
 }
 
 model NearbyAmenity {
@@ -156,6 +195,171 @@ model NearbyAmenity {
   @@index([listing_id])
   @@index([category])
   @@map("nearby_amenities")
+  @@schema("tapak")
+}
+
+model LeadInquiry {
+  id           String     @id @default(cuid())
+  listing_id   String
+  listing      Listing    @relation(fields: [listing_id], references: [id], onDelete: Cascade)
+  owner_id     String?
+  owner        User?      @relation(fields: [owner_id], references: [id], onDelete: SetNull)
+  owner_email  String?
+  lead_type    LeadType   @default(WHATSAPP_CLICK)
+  sender_name  String
+  sender_phone String?
+  message      String     @db.Text
+  tag          String     @default("#Inquiry")
+  visit_date   DateTime?
+  status       LeadStatus @default(UNREAD)
+  created_at   DateTime   @default(now())
+  updated_at   DateTime   @updatedAt
+
+  @@index([listing_id])
+  @@index([owner_id, status])
+  @@index([owner_email, status])
+  @@index([created_at])
+  @@map("lead_inquiries")
+  @@schema("tapak")
+}
+
+model ListingView {
+  id         String   @id @default(cuid())
+  listing_id String
+  listing    Listing  @relation(fields: [listing_id], references: [id], onDelete: Cascade)
+  viewer_key String?
+  viewed_at  DateTime @default(now())
+
+  @@index([listing_id, viewed_at])
+  @@map("listing_views")
+  @@schema("tapak")
+}
+
+model Article {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  excerpt         String   @db.Text
+  content         String   @db.Text
+  category        String
+  tags            String[]
+  image           String
+  secondary_image String?
+  author_name     String
+  author_avatar   String
+  author_role     String
+  author_bio      String   @db.Text
+  published_at    DateTime @default(now())
+  read_time       String
+  is_featured     Boolean  @default(false)
+  is_published    Boolean  @default(true)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  @@index([is_published, is_featured])
+  @@map("articles")
+  @@schema("tapak")
+}
+
+model Testimonial {
+  id                       String   @id @default(cuid())
+  listing_id               String
+  listing                  Listing  @relation(fields: [listing_id], references: [id], onDelete: Cascade)
+  customer_name            String
+  customer_phone           String?
+  customer_email           String?
+  transaction_type         String   @default("SEWA") // SEWA | BELI
+  rating                   Int      @default(5)
+  accuracy_rating          Int      @default(5)
+  cost_transparency_rating Int      @default(5)
+  agent_service_rating     Int      @default(5)
+  comment                  String   @db.Text
+  reward_claimed           String?
+  voucher_code             String?
+  is_verified              Boolean  @default(true)
+  stay_duration            String?
+  helpful_count            Int      @default(0)
+  created_at               DateTime @default(now())
+
+  @@index([listing_id])
+  @@map("testimonials")
+  @@schema("tapak")
+}
+
+model ReviewPromoConfig {
+  id                 String   @id @default(cuid())
+  listing_id         String   @unique
+  listing            Listing  @relation(fields: [listing_id], references: [id], onDelete: Cascade)
+  reward_title       String
+  reward_description String   @db.Text
+  reward_terms       String   @db.Text
+  voucher_prefix     String   @default("TAPAK-GIFT")
+  is_active          Boolean  @default(true)
+  updated_at         DateTime @updatedAt
+
+  @@map("review_promo_configs")
+  @@schema("tapak")
+}
+
+model PackagePlan {
+  id              String   @id
+  name            String
+  standard_price  Int
+  standard_period String
+  standard_days   Int
+  discount_price  Int
+  discount_period String
+  discount_days   Int
+  quota_listing   Int
+  features        String[]
+  recommended     Boolean  @default(false)
+  include_ad_slot Boolean  @default(false)
+  ad_slot_type    String?
+  ad_duration_days Int?
+  is_active       Boolean  @default(true)
+  sort_order      Int      @default(0)
+  updated_at      DateTime @updatedAt
+
+  @@map("package_plans")
+  @@schema("tapak")
+}
+
+model SiteSetting {
+  id         String   @id @default("default")
+  data       Json
+  updated_at DateTime @updatedAt
+
+  @@map("site_settings")
+  @@schema("tapak")
+}
+
+model AdSlotConfig {
+  id                 String   @id
+  slot_type          String   @unique
+  name               String
+  description        String   @db.Text
+  dimension_label    String
+  max_rotation_slots Int      @default(5)
+  price_per_day      Int      @default(50000)
+  rates              Json
+  is_active          Boolean  @default(true)
+  updated_at         DateTime @updatedAt
+
+  @@map("ad_slot_configs")
+  @@schema("tapak")
+}
+
+model AmenityOption {
+  id         String   @id
+  name       String   @unique
+  category   String   @default("GENERAL")
+  icon_key   String
+  is_default Boolean  @default(false)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  @@map("amenity_options")
+  @@schema("tapak")
 }
 
 model Subscription {
@@ -176,6 +380,7 @@ model Subscription {
 
   @@index([user_id])
   @@map("subscriptions")
+  @@schema("tapak")
 }
 
 model Payment {
@@ -200,11 +405,12 @@ model Payment {
   @@index([user_id])
   @@index([status])
   @@map("payments")
+  @@schema("tapak")
 }
 
 model AdBooking {
   id             String   @id @default(cuid())
-  slot_type      String   // BILLBOARD_HOME, PROMO_POPUP
+  slot_type      String   // BILLBOARD_HOME, PROMO_POPUP, SIDE_BANNER
   user_id        String?
   user           User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
   owner_email    String
@@ -222,6 +428,8 @@ model AdBooking {
   status         String   @default("PENDING") // PENDING, APPROVED, REJECTED, EXPIRED
   rejection_note String?
   is_active      Boolean  @default(true)
+  is_exclusive   Boolean  @default(false)
+  side_position  String?  // LEFT, RIGHT, BOTH
   created_at     DateTime @default(now())
   updated_at     DateTime @updatedAt
 
@@ -229,4 +437,5 @@ model AdBooking {
   @@index([owner_email])
   @@index([user_id])
   @@map("ad_bookings")
+  @@schema("tapak")
 }

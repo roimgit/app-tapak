@@ -8,17 +8,28 @@ import FeaturedSection from "@/components/home/FeaturedSection";
 import PillarsSection from "@/components/home/PillarsSection";
 import { fetchListings } from "@/lib/api";
 import { ListingItem } from "@/lib/types";
-import { MOCK_LISTINGS } from "@/lib/mock-data";
 
 export default function HomePage() {
-  const [listings, setListings] = useState<ListingItem[]>(() => MOCK_LISTINGS.slice(0, 6));
+  const [listings, setListings] = useState<ListingItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    fetchListings().then((data) => {
-      if (data && data.length > 0) {
-        setListings(data.slice(0, 6));
-      }
-    });
+    let cancelled = false;
+    fetchListings()
+      .then((data) => {
+        if (!cancelled) {
+          setListings(Array.isArray(data) ? data.slice(0, 6) : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setListings([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
@@ -28,7 +39,7 @@ export default function HomePage() {
       <CategorySection />
       <ArticleHighlightSection />
       <PromoSection />
-      <FeaturedSection listings={listings} />
+      <FeaturedSection listings={listings} isLoading={isLoading} />
       <PillarsSection />
     </div>
   );

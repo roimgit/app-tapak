@@ -69,6 +69,9 @@ export default function PropertyTestimonialsSection({
       ...prev,
       [id]: true,
     }));
+    fetch(`/api/properties/${encodeURIComponent(propertyId)}/testimonials/${encodeURIComponent(id)}/helpful`, {
+      method: "POST",
+    }).catch(() => {});
   };
 
   const filteredList = testimonials.filter((item) => {

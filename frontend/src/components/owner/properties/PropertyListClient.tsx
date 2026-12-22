@@ -47,7 +47,10 @@ export default function PropertyListClient({
     setProperties((prev) => prev.filter((p) => p.id !== id));
 
     try {
-      const res = await fetch(`/api/listings/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/listings/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
       if (!res.ok) {
         // Rollback jika terjadi kesalahan di server
         deletedIdsRef.current.delete(id);

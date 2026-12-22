@@ -6,7 +6,7 @@ export interface SessionUser {
   email: string;
   name: string;
   role: string;
-  type: "admin" | "email" | "google";
+  type: "admin" | "email" | "google" | "kakao";
   verified: boolean;
   phone?: string | null;
 }
@@ -106,6 +106,48 @@ export function getSessionCookieOptions(maxAge = SESSION_TTL_MS) {
 export function setSessionCookie(res: Response, user: SessionUser): void {
   const token = createSessionToken(user);
   res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+}
+
+export function getOAuthStateCookieOptions() {
+  const isProd = process.env.NODE_ENV === "production";
+  return {
+    path: "/",
+    httpOnly: true,
+    secure: isProd,
+    sameSite: "lax" as const,
+  };
+}
+
+export function issueOAuthStateCookie(res: Response): string {
+  const state = crypto.randomBytes(32).toString("hex");
+  res.cookie(OAUTH_STATE_COOKIE_NAME, state, {
+    ...getOAuthStateCookieOptions(),
+    maxAge: 10 * 60 * 1000, // 10 menit
+  });
+  return state;
+}
+
+export function consumeAndVerifyOAuthState(
+  req: Request,
+  res: Response,
+  state: unknown
+): boolean {
+  const expectedState = req.cookies?.[OAUTH_STATE_COOKIE_NAME];
+  res.clearCookie(OAUTH_STATE_COOKIE_NAME, getOAuthStateCookieOptions());
+
+  if (
+    typeof state !== "string" ||
+    typeof expectedState !== "string" ||
+    state.length === 0 ||
+    state.length !== expectedState.length
+  ) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(
+    Buffer.from(state, "utf8"),
+    Buffer.from(expectedState, "utf8")
+  );
 }
 
 export function clearSessionCookies(res: Response): void {

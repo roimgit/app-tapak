@@ -94,6 +94,7 @@ export default function ImageUploadDropzone({
 
         const res = await fetch("/api/upload", {
           method: "POST",
+          credentials: "include",
           body: formData,
         });
 

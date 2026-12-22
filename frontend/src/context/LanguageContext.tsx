@@ -1,6 +1,12 @@
-"use client";
-
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
+import {
+  GoogleTranslateTimers,
+  clearGoogleTranslateTimers,
+  hasActiveGoogleTranslateCookie,
+  isDomTranslated,
+  setGoogleTranslateCookie,
+  syncGoogleTranslateWidget,
+} from "@/lib/google-translate";
 
 export type Language = "ID" | "KOR" | "ENG";
 
@@ -12,7 +18,7 @@ interface Translations {
   };
 }
 
-export const TRANSLATIONS: Translations = {
+const TRANSLATIONS: Translations = {
   // Navigation
   "nav.home": {
     ID: "Beranda",
@@ -377,6 +383,11 @@ export const TRANSLATIONS: Translations = {
     KOR: "Google 계정으로 계속",
     ENG: "Continue with Google Account",
   },
+  "login.with_kakao": {
+    ID: "Lanjutkan dengan KakaoTalk",
+    KOR: "카카오톡으로 계속하기",
+    ENG: "Continue with KakaoTalk",
+  },
   "login.or_email": {
     ID: "atau gunakan email",
     KOR: "또는 이메일로 로그인",
@@ -470,82 +481,57 @@ const LanguageContext = createContext<LanguageContextType>({
   t: (key: string, fallback?: string) => fallback || key,
 });
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>("ID");
-
-  const applyGoogleTranslation = (lang: Language) => {
-    if (typeof window === "undefined") return;
-    const targetCode = lang === "ENG" ? "en" : lang === "KOR" ? "ko" : "id";
-    const cookieVal = lang === "ID" ? "/id/id" : `/id/${targetCode}`;
-
-    try {
-      document.cookie = `googtrans=${cookieVal}; path=/;`;
-      if (window.location.hostname) {
-        document.cookie = `googtrans=${cookieVal}; path=/; domain=${window.location.hostname};`;
-        document.cookie = `googtrans=${cookieVal}; path=/; domain=.${window.location.hostname};`;
+function readSavedLanguage(): Language {
+  if (typeof window === "undefined") return "ID";
+  try {
+    const saved = localStorage.getItem("tapak_language");
+    if (saved === "ID" || saved === "KOR" || saved === "ENG") {
+      // Sinkronkan cookie segera sebelum script element.js Google Translate inisialisasi
+      if (saved !== "ID" || hasActiveGoogleTranslateCookie()) {
+        setGoogleTranslateCookie(saved);
       }
-
-      if (lang === "ID") {
-        document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-        if (window.location.hostname) {
-          document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${window.location.hostname};`;
-          document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.${window.location.hostname};`;
-        }
-      }
-
-      // Polling memastikan .goog-te-combo yang diinjeksi secara asinkronus oleh Google siap dieksekusi
-      let attempts = 0;
-      const interval = setInterval(() => {
-        attempts++;
-        const select = document.querySelector<HTMLSelectElement>(".goog-te-combo");
-        if (select) {
-          if (select.value !== targetCode) {
-            select.value = targetCode;
-            select.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-          clearInterval(interval);
-        } else if (attempts >= 30) {
-          clearInterval(interval);
-        }
-      }, 120);
-    } catch {
-      // ignore
+      return saved;
     }
-  };
+  } catch {
+    // ignore
+  }
+  if (hasActiveGoogleTranslateCookie()) {
+    setGoogleTranslateCookie("ID");
+  }
+  return "ID";
+}
+
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLanguageState] = useState<Language>(readSavedLanguage);
+  const timersRef = useRef<GoogleTranslateTimers>({
+    pollInterval: null,
+    resetFallback: null,
+  });
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("tapak_language") as Language | null;
-      if (saved && (saved === "ID" || saved === "KOR" || saved === "ENG")) {
-        setLanguageState(saved);
-        if (saved !== "ID") {
-          setTimeout(() => {
-            applyGoogleTranslation(saved);
-          }, 800);
-        }
-      }
-    } catch {
-      // ignore
+    const timers = timersRef.current;
+    if (language !== "ID" || hasActiveGoogleTranslateCookie() || isDomTranslated()) {
+      syncGoogleTranslateWidget(language, timers);
     }
-  }, []);
+    return () => clearGoogleTranslateTimers(timers);
+  }, [language]);
 
-  const setLanguage = (lang: Language) => {
+  const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     try {
       localStorage.setItem("tapak_language", lang);
     } catch {
       // ignore
     }
-    applyGoogleTranslation(lang);
-  };
+  }, []);
 
-  const t = (key: string, fallback?: string): string => {
-    const entry = TRANSLATIONS[key];
-    if (entry && entry[language]) {
-      return entry[language];
-    }
-    return fallback || key;
-  };
+  const t = useCallback(
+    (key: string, fallback?: string): string => {
+      const entry = TRANSLATIONS[key];
+      return entry?.[language] || fallback || key;
+    },
+    [language]
+  );
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>

@@ -6,10 +6,11 @@ import {
   registerUserService,
 } from "./auth.service";
 import {
-  OAUTH_STATE_COOKIE_NAME,
   SessionUser,
   clearSessionCookies,
+  consumeAndVerifyOAuthState,
   getRequestSessionUser,
+  issueOAuthStateCookie,
   setSessionCookie,
 } from "./auth.session";
 import { prisma } from "../../config/prisma";
@@ -81,6 +82,21 @@ export async function meHandler(req: Request, res: Response, next: NextFunction)
     try {
       const dbUser = await getUserByEmailService(sessionUser.email);
       if (dbUser) {
+        const now = new Date();
+        const [activeSub, quotaUsed] = await Promise.all([
+          prisma.subscription.findFirst({
+            where: { user_id: dbUser.id, is_active: true, end_date: { gt: now } },
+            orderBy: { end_date: "desc" },
+          }),
+          prisma.listing.count({
+            where: {
+              OR: [
+                { owner_id: dbUser.id },
+                { owner_email: { equals: dbUser.email.toLowerCase(), mode: "insensitive" } },
+              ],
+            },
+          }),
+        ]);
         res.json({
           authenticated: true,
           user: {
@@ -91,6 +107,10 @@ export async function meHandler(req: Request, res: Response, next: NextFunction)
             phone: dbUser.phone ?? null,
             type: sessionUser.type,
             verified: dbUser.is_verified,
+            hasActiveSubscription: Boolean(activeSub),
+            activePackage: activeSub?.package_name ?? null,
+            quotaTotal: activeSub?.quota_total ?? 0,
+            quotaUsed,
           },
         });
         return;
@@ -123,15 +143,7 @@ export async function googleAuthHandler(_req: Request, res: Response): Promise<v
     return;
   }
 
-  const state = crypto.randomBytes(32).toString("hex");
-  const isProd = process.env.NODE_ENV === "production";
-  res.cookie(OAUTH_STATE_COOKIE_NAME, state, {
-    path: "/",
-    maxAge: 10 * 60 * 1000, // 10 menit
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-  });
+  const state = issueOAuthStateCookie(res);
 
   const scope = encodeURIComponent("openid email profile");
   const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(
@@ -149,22 +161,7 @@ export async function googleCallbackHandler(req: Request, res: Response): Promis
   const { code, error, state } = req.query;
   const frontendUrl = process.env.FRONTEND_APP_URL || "http://localhost:5173";
 
-  const isProd = process.env.NODE_ENV === "production";
-  const expectedState = req.cookies?.[OAUTH_STATE_COOKIE_NAME];
-  res.clearCookie(OAUTH_STATE_COOKIE_NAME, {
-    path: "/",
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-  });
-
-  if (
-    typeof state !== "string" ||
-    typeof expectedState !== "string" ||
-    state.length === 0 ||
-    state.length !== expectedState.length ||
-    !crypto.timingSafeEqual(Buffer.from(state, "utf8"), Buffer.from(expectedState, "utf8"))
-  ) {
+  if (!consumeAndVerifyOAuthState(req, res, state)) {
     res.redirect(`${frontendUrl}/login?error=invalid_state`);
     return;
   }

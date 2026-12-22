@@ -7,6 +7,7 @@ import { SiteSettingsProvider } from "@/context/SiteSettingsContext";
 import MainLayout from "@/components/layout/MainLayout";
 import OwnerLayout from "@/components/layout/OwnerLayout";
 import AdminLayout from "@/components/layout/AdminLayout";
+import GoogleTranslateWidget from "@/components/layout/GoogleTranslateWidget";
 
 // Public Pages
 import HomePage from "@/pages/HomePage";
@@ -48,6 +49,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <LanguageProvider>
+          <GoogleTranslateWidget />
           <SiteSettingsProvider>
             <Routes>
               {/* Public Portal with Global Header & Footer */}

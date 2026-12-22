@@ -1,10 +1,25 @@
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, Clock, Calendar } from "lucide-react";
 import TapakImage from "@/components/ui/TapakImage";
-import { getFeaturedArticles } from "@/lib/articles-data";
+import { ArticleItem, fetchFeaturedArticles } from "@/lib/articles-data";
 
 export default function ArticleHighlightSection() {
-  const featuredArticles = getFeaturedArticles();
+  const [featuredArticles, setFeaturedArticles] = useState<ArticleItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchFeaturedArticles()
+      .then((items) => {
+        if (!cancelled) setFeaturedArticles(items);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (featuredArticles.length === 0) return null;
 
   return (
     <section className="py-12 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10">

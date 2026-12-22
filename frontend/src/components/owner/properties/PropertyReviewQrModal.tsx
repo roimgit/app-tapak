@@ -109,8 +109,9 @@ export default function PropertyReviewQrModal({
     setSaveSuccess(false);
     try {
       await fetch(`/api/properties/${property.id}/review-promo`, {
-        method: "POST",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           reward_title: rewardTitle,
           reward_description: rewardDesc,

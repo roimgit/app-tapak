@@ -1,13 +1,19 @@
+import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
 import {
   createListingService,
+  deleteListingService,
   getCategoryCountsService,
   getListingBySlugService,
   getListingsService,
+  recordListingLeadService,
+  recordListingViewService,
+  toggleListingAvailabilityService,
+  updateListingService,
 } from "./listings.service";
 import { BoundsFilter, ListingFilters } from "../../types";
-import { VerificationTier, TransactionType } from "@prisma/client";
-import { AuthenticatedRequest, isAdminRole } from "../auth/auth.session";
+import { VerificationTier, TransactionType, LeadType } from "@prisma/client";
+import { AuthenticatedRequest, getRequestSessionUser, isAdminRole } from "../auth/auth.session";
 
 function parseFiniteNumber(value: unknown): number | undefined {
   if (value === undefined || value === null || value === "") return undefined;
@@ -73,7 +79,6 @@ export async function getListingsHandler(
     }
 
     const bounds = parseBounds(req.query);
-
     const validTiers = new Set<string>(Object.values(VerificationTier));
     const validTxTypes = new Set<string>(Object.values(TransactionType));
 
@@ -91,11 +96,7 @@ export async function getListingsHandler(
     };
 
     const listings = await getListingsService(filters, bounds);
-    res.json({
-      success: true,
-      count: listings.length,
-      data: listings,
-    });
+    res.json({ success: true, count: listings.length, data: listings });
   } catch (error) {
     next(error);
   }
@@ -179,6 +180,122 @@ export async function createListingHandler(
       message: "Listing berhasil didaftarkan dan menunggu kurasi!",
       data: created,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateListingHandler(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.authUser) {
+      res.status(401).json({ success: false, error: "Autentikasi diperlukan." });
+      return;
+    }
+    const result = await updateListingService(String(req.params.id), req.body ?? {}, req.authUser);
+    res.json({
+      success: true,
+      message: result.staged
+        ? "Pembaruan properti diajukan dan menunggu persetujuan kurator."
+        : "Data properti berhasil diperbarui.",
+      data: result.listing,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function patchListingHandler(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.authUser) {
+      res.status(401).json({ success: false, error: "Autentikasi diperlukan." });
+      return;
+    }
+    const { is_available } = req.body ?? {};
+    if (typeof is_available !== "boolean") {
+      res.status(400).json({ success: false, error: "Field 'is_available' wajib berupa boolean." });
+      return;
+    }
+    const updated = await toggleListingAvailabilityService(
+      String(req.params.id),
+      is_available,
+      req.authUser
+    );
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteListingHandler(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.authUser) {
+      res.status(401).json({ success: false, error: "Autentikasi diperlukan." });
+      return;
+    }
+    await deleteListingService(String(req.params.id), req.authUser);
+    res.json({ success: true, message: "Properti berhasil dihapus." });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function recordListingViewHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const id = String(req.params.id);
+    const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
+    const ua = req.headers["user-agent"] || "unknown";
+    const viewerKey = crypto
+      .createHash("sha256")
+      .update(`${id}:${String(ip)}:${String(ua)}`)
+      .digest("hex")
+      .slice(0, 24);
+    await recordListingViewService(id, viewerKey);
+    res.status(201).json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function recordListingLeadHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const id = String(req.params.id);
+    const body = req.body ?? {};
+    const sessionUser = getRequestSessionUser(req);
+    const validLeadTypes = new Set<string>(Object.values(LeadType));
+    const leadType =
+      typeof body.lead_type === "string" && validLeadTypes.has(body.lead_type)
+        ? (body.lead_type as LeadType)
+        : LeadType.WHATSAPP_CLICK;
+
+    const lead = await recordListingLeadService(id, {
+      lead_type: leadType,
+      sender_name: body.sender_name || sessionUser?.name || undefined,
+      sender_phone: body.sender_phone || sessionUser?.phone || undefined,
+      message: body.message,
+      tag: body.tag,
+      visit_date: body.visit_date,
+    });
+    res.status(201).json({ success: true, data: { id: lead.id } });
   } catch (error) {
     next(error);
   }

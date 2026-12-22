@@ -23,6 +23,7 @@ import { useAuth } from "@/context/AuthContext";
 import LoginRequiredModal from "@/components/auth/LoginRequiredModal";
 import { getUnitAmenityIcon } from "@/lib/amenity-icons";
 import { slugifyAgent } from "@/lib/agents";
+import { trackListingLead } from "@/lib/api";
 import Tour360Section from "@/components/tour360/Tour360Section";
 import AgentOtherListings from "@/components/property/AgentOtherListings";
 
@@ -32,7 +33,7 @@ interface ExploreDetailPanelProps {
 }
 
 export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPanelProps) {
-  const { checkAuth, isAuthenticated } = useAuth();
+  const { checkAuth, isAuthenticated, user } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const images = listing.images?.length > 0 ? listing.images : [
@@ -54,6 +55,13 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
       setShowLoginModal(true);
       return;
     }
+    trackListingLead(listing.id, {
+      lead_type: "WHATSAPP_CLICK",
+      sender_name: user?.name || user?.email,
+      sender_phone: user?.phone || undefined,
+      message: `Klik WhatsApp dari peta Explore untuk unit "${listing.title}"`,
+      tag: "#Inquiry",
+    });
     window.open(waLink, "_blank", "noopener,noreferrer");
   };
 
@@ -63,6 +71,13 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
       setShowLoginModal(true);
       return;
     }
+    trackListingLead(listing.id, {
+      lead_type: "INQUIRY",
+      sender_name: user?.name || user?.email,
+      sender_phone: user?.phone || undefined,
+      message: `Klik telepon langsung dari peta Explore untuk unit "${listing.title}"`,
+      tag: "#Telepon",
+    });
     window.location.href = `tel:${listing.agent_phone}`;
   };
 

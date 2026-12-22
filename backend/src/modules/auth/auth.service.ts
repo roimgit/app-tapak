@@ -121,7 +121,8 @@ export async function loginUserService(
   if (!dbUser.password_hash) {
     return {
       success: false,
-      error: "Akun ini terdaftar melalui Google OAuth. Silakan masuk dengan Google atau atur kata sandi.",
+      error:
+        "Akun ini terdaftar melalui Google atau KakaoTalk. Silakan masuk melalui penyedia tersebut atau atur kata sandi.",
       status: 401,
     };
   }

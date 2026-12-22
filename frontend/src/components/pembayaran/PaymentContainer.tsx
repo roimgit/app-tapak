@@ -81,17 +81,18 @@ export default function PaymentContainer({
     async (channel: string, customInfo?: { name: string; phone: string; agency?: string }) => {
       setIsLoading(true);
       try {
-        const clientEmail = user?.email || "admin@admin.com";
+        const clientEmail = user?.email || "";
         const clientName =
           customInfo?.name ||
           customerInfo.name ||
           user?.name ||
           (user?.email ? user.email.split("@")[0] : "Mitra Tapak.");
-        const clientPhone = customInfo?.phone || customerInfo.phone || user?.phone || "081234567890";
+        const clientPhone = customInfo?.phone || customerInfo.phone || user?.phone || "";
 
         const res = await fetch("/api/payment/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          credentials: "include",
           body: JSON.stringify({
             planId,
             billingMode,
@@ -150,7 +151,9 @@ export default function PaymentContainer({
 
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/payment/status?orderId=${orderData.orderId}`);
+        const res = await fetch(`/api/payment/status?orderId=${orderData.orderId}`, {
+          credentials: "include",
+        });
         if (res.ok) {
           const data = await res.json();
           if (data.status === "SETTLED") {
@@ -175,6 +178,7 @@ export default function PaymentContainer({
       const res = await fetch("/api/payment/status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ orderId: orderData.orderId }),
       });
 
@@ -347,7 +351,9 @@ export default function PaymentContainer({
                 onSelectChannel={handleChannelChange}
                 onCheckStatus={() => {
                   if (orderData?.orderId) {
-                    fetch(`/api/payment/status?orderId=${orderData.orderId}`)
+                    fetch(`/api/payment/status?orderId=${orderData.orderId}`, {
+                      credentials: "include",
+                    })
                       .then((res) => res.json())
                       .then((data) => {
                         if (data.status === "SETTLED") {

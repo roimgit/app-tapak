@@ -25,7 +25,7 @@ export default function PackageSettingsClient() {
 
   useEffect(() => {
     let isMounted = true;
-    fetch("/api/packages")
+    fetch("/api/packages", { credentials: "include" })
       .then((res) => res.json())
       .then((json) => {
         if (!isMounted) return;
@@ -76,8 +76,9 @@ export default function PackageSettingsClient() {
     setSaving(true);
     try {
       const res = await fetch("/api/packages", {
-        method: "POST",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ packages }),
       });
       const data = await res.json();

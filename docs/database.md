@@ -34,7 +34,7 @@ Terminologi mengikuti [GLOSSARY.md](../GLOSSARY.md):
 
 ### 3.1 `User` (tabel `users`)
 Menyimpan akun pengguna, pemilik/agen properti, dan `SUPER_ADMIN`.
-- **Kolom Kunci**: `id` (`cuid`), `email` (`unique`), `name`, `phone`, `password_hash`, `role` (default `"USER"`), `is_verified` (default `false`), `created_at`, `updated_at`.
+- **Kolom Kunci**: `id` (`cuid`), `email` (`unique`), `kakao_id` (`String? @unique`, identitas OAuth KakaoTalk), `name`, `phone`, `password_hash`, `role` (default `"USER"`), `is_verified` (default `false`), `created_at`, `updated_at`.
 - **Relasi**: `1:N` ke `Listing`, `Subscription`, `Payment`, dan `AdBooking`.
 
 ### 3.2 `Listing` (tabel `listings`)

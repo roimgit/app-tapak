@@ -1,8 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BoundsFilter, ListingItem, TransactionType, VerificationTier } from "@/lib/types";
-import { fetchListingBySlug, fetchListings } from "@/lib/api";
-import { MOCK_LISTINGS } from "@/lib/mock-data";
+import { fetchListingBySlug, fetchListings, trackListingView } from "@/lib/api";
 import ExploreFilterBar from "@/components/explore/ExploreFilterBar";
 import ExploreListPanel from "@/components/explore/ExploreListPanel";
 import ExploreDetailPanel from "@/components/explore/ExploreDetailPanel";
@@ -19,7 +18,7 @@ export default function ExplorePage() {
   const selectedTransactionType = searchParams.get("transaction_type") || "";
   const urlSlug = searchParams.get("slug") || "";
 
-  const [allListings, setAllListings] = useState<ListingItem[]>(() => MOCK_LISTINGS);
+  const [allListings, setAllListings] = useState<ListingItem[]>([]);
   const [mapBounds, setMapBounds] = useState<BoundsFilter | undefined>(undefined);
   const [isListOpen, setIsListOpen] = useState(true);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
@@ -120,8 +119,9 @@ export default function ExplorePage() {
     fetchListingBySlug(targetSlug).then((detail) => {
       if (!cancelled && detail) {
         setHydratedDetail(detail);
+        trackListingView(detail.id);
       }
-    });
+    }).catch(() => {});
     return () => {
       cancelled = true;
     };

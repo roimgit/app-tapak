@@ -473,7 +473,11 @@ export default function InteractiveMap({
 
   return (
     <div className="relative w-full h-full min-h-0 rounded-[14px] overflow-hidden border border-[#E2E8F0] shadow-2xs">
-      <div ref={mapContainerRef} className="absolute inset-0 w-full h-full z-0" />
+      <div
+        ref={mapContainerRef}
+        translate="no"
+        className="notranslate absolute inset-0 w-full h-full z-0"
+      />
       <div className="absolute top-3.5 left-3.5 z-[500] flex items-center gap-2 max-w-[calc(100%-28px)] flex-wrap pointer-events-none">
         {!isListOpen && onToggleListOpen && (
           <button

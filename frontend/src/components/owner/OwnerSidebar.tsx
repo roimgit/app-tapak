@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutGrid,
@@ -28,11 +28,14 @@ interface OwnerSidebarProps {
 export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, isAuthenticated } = useAuth();
   const [isSupportOpen, setIsSupportOpen] = useState(false);
-  const [propertyCount, setPropertyCount] = useState<number | null>(null);
+  const [counts, setCounts] = useState({
+    propertyCount: 0,
+    unreadLeadsCount: 0,
+    visitScheduleCount: 0,
+  });
 
-  // Akses Super Admin Studio HANYA bagi akun yang memiliki role Administrator
   const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
 
   const isDashboard = pathname === "/owner/dashboard";
@@ -41,16 +44,23 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
   const isSlotIklan = pathname.startsWith("/owner/iklan");
 
   useEffect(() => {
-    const email = user?.email || "admin@admin.com";
-    fetch(`/api/owner/property-count?email=${encodeURIComponent(email)}`)
-      .then((r) => r.json())
+    if (!isAuthenticated && !user?.email) return;
+    let cancelled = false;
+    fetch("/api/owner/property-count", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d.success && typeof d.count === "number") {
-          setPropertyCount(d.count);
-        }
+        if (cancelled || !d?.success) return;
+        setCounts({
+          propertyCount: typeof d.count === "number" ? d.count : 0,
+          unreadLeadsCount: typeof d.unreadLeadsCount === "number" ? d.unreadLeadsCount : 0,
+          visitScheduleCount: typeof d.visitScheduleCount === "number" ? d.visitScheduleCount : 0,
+        });
       })
       .catch(() => {});
-  }, [user?.email]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user?.email]);
 
   const navItems = [
     {
@@ -66,10 +76,9 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
       icon: Home,
       isActive: isProperti,
       badge:
-        propertyCount !== null && propertyCount > 0
+        counts.propertyCount > 0
           ? {
-              text: propertyCount.toString(),
-              isCircle: false,
+              text: counts.propertyCount.toString(),
               bg: isProperti
                 ? "bg-white text-[#3D77EE]"
                 : "bg-blue-50 text-[#3D77EE] border border-blue-100",
@@ -83,7 +92,6 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
       isActive: isPaketIklan,
       badge: {
         text: "Promo",
-        isCircle: false,
         bg: isPaketIklan
           ? "bg-white text-[#3D77EE]"
           : "bg-amber-50 text-amber-700 border border-amber-200",
@@ -96,7 +104,6 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
       isActive: isSlotIklan,
       badge: {
         text: "Slot",
-        isCircle: false,
         bg: isSlotIklan
           ? "bg-white text-[#3D77EE]"
           : "bg-emerald-50 text-emerald-700 border border-emerald-200",
@@ -107,14 +114,20 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
       href: "/owner/dashboard#feed-wa",
       icon: MessageSquare,
       isActive: false,
-      badge: { text: "28", isCircle: false, bg: "bg-slate-100 text-slate-700" },
+      badge:
+        counts.unreadLeadsCount > 0
+          ? { text: counts.unreadLeadsCount.toString(), bg: "bg-slate-100 text-slate-700" }
+          : null,
     },
     {
       label: "Jadwal Kunjungan",
       href: "/owner/dashboard#properti",
       icon: Calendar,
       isActive: false,
-      badge: { text: "5", isCircle: false, bg: "bg-slate-100 text-slate-700" },
+      badge:
+        counts.visitScheduleCount > 0
+          ? { text: counts.visitScheduleCount.toString(), bg: "bg-slate-100 text-slate-700" }
+          : null,
     },
     {
       label: "Pengaturan Profil",
@@ -127,7 +140,6 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {isOpen && (
         <div
           onClick={onClose}
@@ -135,14 +147,12 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
         />
       )}
 
-      {/* Sidebar Container */}
       <aside
         className={`fixed left-0 top-0 h-full w-[260px] bg-white border-r border-slate-200/80 shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between pt-5 pb-5 transition-transform duration-300 ease-in-out ${
           isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
         <div className="flex flex-col">
-          {/* Logo Brand Tapak. */}
           <div className="px-6 mb-6 flex items-center justify-between">
             <Link to="/owner/dashboard" className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-[10px] bg-[#3D77EE] flex items-center justify-center text-white font-black text-sm shadow-sm shadow-blue-500/20">
@@ -166,7 +176,6 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
             </button>
           </div>
 
-          {/* Quick Switch to Super Admin Studio if user is Super Admin */}
           {isSuperAdmin && (
             <div className="px-3 mb-3">
               <Link
@@ -185,14 +194,12 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
             </div>
           )}
 
-          {/* Section Header: Menu Utama */}
           <div className="px-5 mb-1.5">
             <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block px-2">
               Menu Utama
             </span>
           </div>
 
-          {/* Navigation Links */}
           <nav className="flex flex-col gap-1 px-3">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -227,7 +234,6 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
           </nav>
         </div>
 
-        {/* Section Bawah: Pengaturan & Dukungan */}
         <div className="px-3 pt-3 border-t border-slate-100 flex flex-col gap-1">
           <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 px-3 mb-1 block">
             Pengaturan &amp; Dukungan
@@ -265,7 +271,6 @@ export default function OwnerSidebar({ isOpen = false, onClose }: OwnerSidebarPr
         </div>
       </aside>
 
-      {/* Modal Popup Bantuan & Dukungan */}
       <OwnerSupportModal
         isOpen={isSupportOpen}
         onClose={() => setIsSupportOpen(false)}

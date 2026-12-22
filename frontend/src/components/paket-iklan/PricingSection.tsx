@@ -8,7 +8,7 @@ import {
   Megaphone,
 } from "lucide-react";
 import ListingSubmissionModal, { PackageData } from "./ListingSubmissionModal";
-import { DEFAULT_PACKAGES, PackageDefinition } from "@/lib/package-definitions";
+import { PackageDefinition } from "@/lib/package-definitions";
 import { formatRupiah } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 
@@ -181,7 +181,8 @@ function PricingCard({
 export default function PricingSection() {
   const { isAuthenticated } = useAuth();
   const [billingMode, setBillingMode] = useState<BillingMode>("standard");
-  const [packages, setPackages] = useState<PackageDefinition[]>(DEFAULT_PACKAGES);
+  const [packages, setPackages] = useState<PackageDefinition[]>([]);
+  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPkg, setSelectedPkg] = useState<PackageData>({
     id: "multi",
@@ -196,11 +197,12 @@ export default function PricingSection() {
     fetch("/api/packages")
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+        if (data.success && Array.isArray(data.data)) {
           setPackages(data.data.filter((p: PackageDefinition) => p.isActive));
         }
       })
-      .catch((err) => console.error("Gagal sinkronisasi data paket:", err));
+      .catch((err) => console.error("Gagal sinkronisasi data paket:", err))
+      .finally(() => setLoading(false));
   }, []);
 
   const handleSelectPackage = (pkg: PackageData) => {
@@ -264,18 +266,30 @@ export default function PricingSection() {
       </section>
 
       {/* Dynamic 3-Column Pricing Grid */}
-      <section className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
-        {packages.map((pkg) => (
-          <PricingCard
-            key={pkg.id}
-            pkg={pkg}
-            isHemat={isHemat}
-            billingMode={billingMode}
-            onSelectDraft={handleSelectPackage}
-            isAuthenticated={isAuthenticated}
-          />
-        ))}
-      </section>
+      {loading ? (
+        <section className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[460px] rounded-[18px] bg-white border border-slate-100 animate-pulse" />
+          ))}
+        </section>
+      ) : packages.length === 0 ? (
+        <section className="mt-12 bg-white rounded-[18px] border border-slate-200 p-10 text-center text-xs text-slate-500">
+          Belum ada paket iklan yang tersedia saat ini.
+        </section>
+      ) : (
+        <section className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
+          {packages.map((pkg) => (
+            <PricingCard
+              key={pkg.id}
+              pkg={pkg}
+              isHemat={isHemat}
+              billingMode={billingMode}
+              onSelectDraft={handleSelectPackage}
+              isAuthenticated={isAuthenticated}
+            />
+          ))}
+        </section>
+      )}
 
       {/* Listing Form Modal */}
       <ListingSubmissionModal

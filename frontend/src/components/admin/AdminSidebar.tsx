@@ -1,4 +1,4 @@
-import React from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -27,6 +27,22 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
+  const [totalListings, setTotalListings] = useState<number>(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/stats", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.success && typeof d.data?.totalListingsCount === "number") {
+          setTotalListings(d.data.totalListingsCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -76,7 +92,7 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
       href: "/admin/properti",
       icon: Building2,
       active: pathname.startsWith("/admin/properti"),
-      badge: "12 Unit",
+      badge: totalListings > 0 ? `${totalListings} Unit` : undefined,
     },
     {
       label: "Kelola Akun & Akses",

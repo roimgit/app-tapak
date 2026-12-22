@@ -37,6 +37,8 @@ Sesi pengguna disimpan pada cookie **`tapak_session`** bertipe **`HttpOnly`** da
 | `POST` | `/logout` | Menghapus cookie sesi `tapak_session` (beserta cookie legacy). |
 | `GET` | `/google` | Menghasilkan token acak CSRF `state` pada cookie `tapak_oauth_state` (`HttpOnly`, TTL 10 menit), lalu redirect ke Google OAuth 2.0 (`openid email profile`). |
 | `GET` | `/google/callback` (alias `/callback/google`) | Memverifikasi parameter `state` terhadap cookie `tapak_oauth_state` (constant-time), menukar `code` menjadi token, upsert profil ke tabel `users`, mengatur cookie `tapak_session`, dan redirect ke `${FRONTEND_APP_URL}/?auth=google_success`. |
+| `GET` | `/kakao` | Memeriksa `KAKAO_CLIENT_ID` (bila belum dikonfigurasi redirect ke `/login?error=kakao_not_configured`), mengeluarkan cookie CSRF `tapak_oauth_state` (`HttpOnly`, TTL 10 menit), lalu redirect ke `https://kauth.kakao.com/oauth/authorize`. |
+| `GET` | `/kakao/callback` (alias `/callback/kakao`) | Memverifikasi CSRF `state` (gagal -> `/login?error=invalid_state`), menukar `code` via `kauth.kakao.com/oauth/token`, mengambil profil `kapi.kakao.com/v2/user/me`, menautkan/membuat akun `User` berdasarkan `kakao_id` (fallback email deterministik `kakao_<id>@users.tapak.local` jika email Kakao tidak dibagikan), mengatur cookie `tapak_session`, dan redirect ke `${FRONTEND_APP_URL}/?auth=kakao_success`. |
 
 ---
 

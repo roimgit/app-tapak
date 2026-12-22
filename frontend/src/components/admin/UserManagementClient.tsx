@@ -49,7 +49,7 @@ export default function UserManagementClient() {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/users");
+      const res = await fetch("/api/admin/users", { credentials: "include" });
       const data = await res.json();
       if (data.success && Array.isArray(data.users)) {
         setUsers(data.users);
@@ -65,7 +65,7 @@ export default function UserManagementClient() {
 
   useEffect(() => {
     let isMounted = true;
-    fetch("/api/admin/users")
+    fetch("/api/admin/users", { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (isMounted && data.success && Array.isArray(data.users)) {
@@ -92,6 +92,7 @@ export default function UserManagementClient() {
       const res = await fetch("/api/admin/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ id, role }),
       });
       const data = await res.json();
@@ -117,6 +118,7 @@ export default function UserManagementClient() {
       const res = await fetch("/api/admin/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ id, is_verified: !currentStatus }),
       });
       const data = await res.json();
@@ -148,6 +150,7 @@ export default function UserManagementClient() {
     try {
       const res = await fetch(`/api/admin/users?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
+        credentials: "include",
       });
       const data = await res.json();
       if (data.success) {
@@ -173,6 +176,7 @@ export default function UserManagementClient() {
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           email: newEmail,
           name: newName,

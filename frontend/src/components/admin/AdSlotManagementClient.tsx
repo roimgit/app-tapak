@@ -42,8 +42,8 @@ export default function AdSlotManagementClient() {
   const loadData = useCallback(async () => {
     try {
       const [resSlots, resBookings] = await Promise.all([
-        fetch("/api/ads/slots").then((r) => r.json()),
-        fetch("/api/ads/bookings").then((r) => r.json()),
+        fetch("/api/ads/slots", { credentials: "include" }).then((r) => r.json()),
+        fetch("/api/ads/bookings", { credentials: "include" }).then((r) => r.json()),
       ]);
 
       if (resSlots.success && Array.isArray(resSlots.data)) {
@@ -63,8 +63,8 @@ export default function AdSlotManagementClient() {
   useEffect(() => {
     let isMounted = true;
     Promise.all([
-      fetch("/api/ads/slots").then((r) => r.json()),
-      fetch("/api/ads/bookings").then((r) => r.json()),
+      fetch("/api/ads/slots", { credentials: "include" }).then((r) => r.json()),
+      fetch("/api/ads/bookings", { credentials: "include" }).then((r) => r.json()),
     ])
       .then(([resSlots, resBookings]) => {
         if (!isMounted) return;
@@ -112,8 +112,9 @@ export default function AdSlotManagementClient() {
     setSavingSlots(true);
     try {
       const res = await fetch("/api/ads/slots", {
-        method: "POST",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ slots }),
       });
       const data = await res.json();
@@ -136,6 +137,7 @@ export default function AdSlotManagementClient() {
       const res = await fetch("/api/ads/bookings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ id: booking.id, action: "APPROVE" }),
       });
       const data = await res.json();
@@ -165,6 +167,7 @@ export default function AdSlotManagementClient() {
       const res = await fetch("/api/ads/bookings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           id: selectedBooking.id,
           action: "REJECT",

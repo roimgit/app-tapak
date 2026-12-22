@@ -1,4 +1,4 @@
-import React from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   Palette,
@@ -19,6 +19,22 @@ import { useSiteSettings } from "@/context/SiteSettingsContext";
 
 export default function AdminDashboardPage() {
   const { settings } = useSiteSettings();
+  const [publicListingsCount, setPublicListingsCount] = useState<number>(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/stats", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.success && typeof d.data?.publicListingsCount === "number") {
+          setPublicListingsCount(d.data.publicListingsCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const activeBannersCount = settings.billboard.filter((b) => b.isActive).length;
 
@@ -134,7 +150,7 @@ export default function AdminDashboardPage() {
           </div>
           <div>
             <div className="text-xl font-extrabold text-[#111827]">
-              12 Unit Hunian
+              {publicListingsCount} Unit Hunian
             </div>
             <span className="text-[11px] text-slate-500 font-medium mt-1 block">
               100% Terverifikasi PostGIS &amp; IPL

@@ -1,3 +1,4 @@
+import path from "path";
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -9,13 +10,24 @@ dotenv.config();
 import listingsRouter from "./modules/listings/listings.routes";
 import authRouter from "./modules/auth/auth.routes";
 import propertiesRouter from "./modules/properties/properties.routes";
+import ownerRouter from "./modules/owner/owner.routes";
+import adminRouter from "./modules/admin/admin.routes";
+import packagesRouter from "./modules/packages/packages.routes";
+import adsRouter from "./modules/ads/ads.routes";
+import articlesRouter from "./modules/articles/articles.routes";
+import amenitiesRouter from "./modules/amenities/amenities.routes";
+import paymentRouter from "./modules/payment/payment.routes";
+import uploadRouter from "./modules/upload/upload.routes";
 import { prisma } from "./config/prisma";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Security & Middlewares
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 
 const allowedOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(",").map((url) => url.trim())
@@ -24,7 +36,6 @@ const allowedOrigins = process.env.FRONTEND_URL
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Izinkan request tanpa origin (seperti Postman, curl, server-to-server)
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
@@ -38,11 +49,10 @@ app.use(
 app.use(cookieParser());
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 
-// Health Check Endpoint
 app.get("/health", async (_req: Request, res: Response) => {
   try {
-    // Verifikasi koneksi database aktif
     await prisma.$queryRaw`SELECT 1`;
     res.json({
       status: "healthy",
@@ -60,17 +70,23 @@ app.get("/health", async (_req: Request, res: Response) => {
   }
 });
 
-// Mount Routes (Dukungan penuh untuk rute legacy /api/... dan rute versioned /api/v1/...)
-app.use("/api/v1/listings", listingsRouter);
-app.use("/api/listings", listingsRouter);
+function mountApiRoutes(prefix: string) {
+  app.use(`${prefix}/listings`, listingsRouter);
+  app.use(`${prefix}/auth`, authRouter);
+  app.use(`${prefix}/properties`, propertiesRouter);
+  app.use(`${prefix}/owner`, ownerRouter);
+  app.use(`${prefix}/admin`, adminRouter);
+  app.use(`${prefix}/packages`, packagesRouter);
+  app.use(`${prefix}/ads`, adsRouter);
+  app.use(`${prefix}/articles`, articlesRouter);
+  app.use(`${prefix}/amenities`, amenitiesRouter);
+  app.use(`${prefix}/payment`, paymentRouter);
+  app.use(`${prefix}/upload`, uploadRouter);
+}
 
-app.use("/api/v1/auth", authRouter);
-app.use("/api/auth", authRouter);
+mountApiRoutes("/api/v1");
+mountApiRoutes("/api");
 
-app.use("/api/v1/properties", propertiesRouter);
-app.use("/api/properties", propertiesRouter);
-
-// 404 Handler
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
     success: false,
@@ -78,7 +94,6 @@ app.use((_req: Request, res: Response) => {
   });
 });
 
-// Global Error Handler
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   console.error("[ServerError]", err);
   const statusCode =
@@ -98,13 +113,11 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   });
 });
 
-// Start Server
 const server = app.listen(PORT, () => {
   console.log(`🚀 [Tapak. Backend] Server aktif berjalan di http://localhost:${PORT}`);
   console.log(`📡 [Tapak. Backend] Mode: ${process.env.NODE_ENV || "development"}`);
 });
 
-// Graceful Shutdown
 async function gracefulShutdown(signal: string) {
   console.log(`\n[Tapak. Backend] Menerima sinyal ${signal}, menutup koneksi server...`);
   server.close(async () => {
