@@ -96,6 +96,7 @@ export async function getListingsHandler(
     };
 
     const listings = await getListingsService(filters, bounds);
+    res.setHeader("Cache-Control", "no-cache");
     res.json({ success: true, count: listings.length, data: listings });
   } catch (error) {
     next(error);
@@ -308,6 +309,7 @@ export async function getCategoryCountsHandler(
 ): Promise<void> {
   try {
     const counts = await getCategoryCountsService();
+    res.setHeader("Cache-Control", "no-cache");
     res.json({ success: true, data: counts });
   } catch (error) {
     next(error);

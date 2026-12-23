@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ListingItem, TransactionType, VerificationTier } from "@/lib/types";
-import { fetchCategoryCounts, fetchListings } from "@/lib/api";
+import { fetchListings } from "@/lib/api";
 import {
   MarketplaceFilters,
   MarketplaceSort,
@@ -71,24 +71,11 @@ export function useMarketplaceListings() {
 
   const [reloadTick, setReloadTick] = useState(0);
   const [rawListings, setRawListings] = useState<ListingItem[]>([]);
-  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string>("");
 
   const requestKey = `${normalizedFilterKey}|${reloadTick}`;
   const isLoading = !priceRangeError && loadedKey !== requestKey;
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchCategoryCounts()
-      .then((counts) => {
-        if (!cancelled) setCategoryCounts(counts);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadTick]);
 
   useEffect(() => {
     if (priceRangeError) return;
@@ -211,7 +198,6 @@ export function useMarketplaceListings() {
 
   return {
     listings,
-    categoryCounts,
     availableCities,
     isLoading,
     error,

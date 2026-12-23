@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Bed, Bath, Maximize2, MapPin } from "lucide-react";
 import { ListingItem } from "@/lib/types";
 import { formatRupiah } from "@/lib/utils";
+import { formatCombinedAreaLabel, isPositiveSpecNumber } from "@/lib/listing-specs";
 import PropertyCardThumbnail from "./PropertyCardThumbnail";
 import TapakImage from "@/components/ui/TapakImage";
 
@@ -89,17 +90,19 @@ export default function PropertyCard({
             </div>
 
             <div className="text-[10.5px] sm:text-[11px] text-[#4B5563] mb-0.5 truncate flex items-center gap-1">
-              <span>{listing.property_type}</span>
-              <span>·</span>
-              <span>{listing.bedrooms} KT</span>
-              <span>·</span>
-              <span>{listing.bathrooms} KM</span>
-              <span>·</span>
-              {listing.land_area_sqm ? (
-                <span>LT {listing.land_area_sqm}/LB {listing.area_sqm} m²</span>
-              ) : (
-                <span>{listing.area_sqm} m²</span>
-              )}
+              {[
+                listing.property_type,
+                isPositiveSpecNumber(listing.bedrooms) ? `${listing.bedrooms} KT` : null,
+                isPositiveSpecNumber(listing.bathrooms) ? `${listing.bathrooms} KM` : null,
+                formatCombinedAreaLabel(listing.area_sqm, listing.land_area_sqm),
+              ]
+                .filter((token): token is string => Boolean(token))
+                .map((token, idx) => (
+                  <span key={`${token}-${idx}`} className="inline-flex items-center gap-1">
+                    {idx > 0 && <span>·</span>}
+                    <span>{token}</span>
+                  </span>
+                ))}
             </div>
 
             <div className="text-[10px] sm:text-[10.5px] text-[#6B7280] truncate mb-0.5">
@@ -189,32 +192,34 @@ export default function PropertyCard({
             </Link>
           )}
 
-          <div className="flex items-center border-y border-[#E2E8F0] text-[#687280] gap-4 py-2 text-xs">
-            <div className="flex items-center gap-1" title={`${listing.bedrooms} Kamar Tidur`}>
-              <Bed className="w-3 h-3 text-slate-500" />
-              <span>{listing.bedrooms} KT</span>
+          {(isPositiveSpecNumber(listing.bedrooms) ||
+            isPositiveSpecNumber(listing.bathrooms) ||
+            formatCombinedAreaLabel(listing.area_sqm, listing.land_area_sqm)) && (
+            <div className="flex items-center border-y border-[#E2E8F0] text-[#687280] gap-4 py-2 text-xs">
+              {isPositiveSpecNumber(listing.bedrooms) && (
+                <div className="flex items-center gap-1" title={`${listing.bedrooms} Kamar Tidur`}>
+                  <Bed className="w-3 h-3 text-slate-500" />
+                  <span>{listing.bedrooms} KT</span>
+                </div>
+              )}
+              {isPositiveSpecNumber(listing.bathrooms) && (
+                <div className="flex items-center gap-1" title={`${listing.bathrooms} Kamar Mandi`}>
+                  <Bath className="w-3 h-3 text-slate-500" />
+                  <span>{listing.bathrooms} KM</span>
+                </div>
+              )}
+              {(() => {
+                const areaLabel = formatCombinedAreaLabel(listing.area_sqm, listing.land_area_sqm);
+                if (!areaLabel) return null;
+                return (
+                  <div className="flex items-center gap-1 min-w-0" title={areaLabel}>
+                    <Maximize2 className="w-3 h-3 text-slate-500 shrink-0" />
+                    <span className="truncate">{areaLabel}</span>
+                  </div>
+                );
+              })()}
             </div>
-            <div className="flex items-center gap-1" title={`${listing.bathrooms} Kamar Mandi`}>
-              <Bath className="w-3 h-3 text-slate-500" />
-              <span>{listing.bathrooms} KM</span>
-            </div>
-            {listing.land_area_sqm ? (
-              <div
-                className="flex items-center gap-1"
-                title={`LT ${listing.land_area_sqm} / LB ${listing.area_sqm} m²`}
-              >
-                <Maximize2 className="w-3 h-3 text-slate-500" />
-                <span className="truncate">
-                  LT {listing.land_area_sqm} / LB {listing.area_sqm}m²
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1" title={`Luas ${listing.area_sqm} m²`}>
-                <Maximize2 className="w-3 h-3 text-slate-500" />
-                <span>{listing.area_sqm} m²</span>
-              </div>
-            )}
-          </div>
+          )}
         </div>
 
         <div className="flex items-end justify-between gap-2 mt-4 pt-2">

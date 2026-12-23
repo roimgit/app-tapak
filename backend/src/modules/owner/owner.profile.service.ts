@@ -1,6 +1,12 @@
 import { prisma } from "../../config/prisma";
 import { hashPassword, verifyPasswordHash } from "../auth/auth.service";
 import { SessionUser } from "../auth/auth.session";
+import {
+  evaluatePasswordStrength,
+  normalizePreferredLanguage,
+  toPreferredLanguage,
+  validateIndonesianPhone,
+} from "../auth/auth.validation";
 import { buildOwnerWhere } from "./owner.service";
 
 export async function getOwnerProfileService(user: SessionUser) {
@@ -17,6 +23,7 @@ export async function getOwnerProfileService(user: SessionUser) {
         phone: true,
         role: true,
         is_verified: true,
+        preferred_language: true,
         kakao_id: true,
         password_hash: true,
         created_at: true,
@@ -36,6 +43,7 @@ export async function getOwnerProfileService(user: SessionUser) {
     phone: dbUser?.phone ?? user.phone ?? "",
     role: dbUser?.role || user.role,
     isVerified: dbUser?.is_verified ?? user.verified,
+    preferredLanguage: toPreferredLanguage(dbUser?.preferred_language) ?? user.preferredLanguage ?? null,
     authProvider: user.type,
     hasPassword: Boolean(dbUser?.password_hash),
     hasKakao: Boolean(dbUser?.kakao_id),
@@ -54,7 +62,7 @@ export async function getOwnerProfileService(user: SessionUser) {
 
 export async function updateOwnerProfileService(
   user: SessionUser,
-  input: { name: string; phone?: string }
+  input: { name: string; phone?: string; preferredLanguage?: unknown }
 ) {
   const cleanName = input.name.trim();
   if (cleanName.length < 2 || cleanName.length > 100) {
@@ -63,9 +71,26 @@ export async function updateOwnerProfileService(
     });
   }
 
+  let nextPreferredLanguage: "ID" | "KOR" | "ENG" | null | undefined;
+  if (input.preferredLanguage !== undefined) {
+    const langCheck = normalizePreferredLanguage(input.preferredLanguage);
+    if (!langCheck.ok) {
+      throw Object.assign(new Error(langCheck.error), { status: 400 });
+    }
+    nextPreferredLanguage = langCheck.value;
+  }
+
   const cleanPhone = input.phone ? input.phone.trim() : "";
-  if (cleanPhone && !/^[0-9+\-\s()]{8,20}$/.test(cleanPhone)) {
-    throw Object.assign(new Error("Format nomor WhatsApp/telepon tidak valid."), { status: 400 });
+  let normalizedPhone: string | null = null;
+  if (cleanPhone) {
+    const phoneCheck = validateIndonesianPhone(cleanPhone);
+    if (!phoneCheck.valid) {
+      throw Object.assign(
+        new Error(phoneCheck.error || "Format nomor WhatsApp/telepon tidak valid."),
+        { status: 400 }
+      );
+    }
+    normalizedPhone = phoneCheck.normalized;
   }
 
   const cleanEmail = user.email.toLowerCase();
@@ -73,14 +98,16 @@ export async function updateOwnerProfileService(
     where: { email: cleanEmail },
     update: {
       name: cleanName,
-      phone: cleanPhone || null,
+      phone: normalizedPhone,
+      ...(nextPreferredLanguage !== undefined ? { preferred_language: nextPreferredLanguage } : {}),
     },
     create: {
       email: cleanEmail,
       name: cleanName,
-      phone: cleanPhone || null,
+      phone: normalizedPhone,
       role: user.role,
       is_verified: user.verified,
+      ...(nextPreferredLanguage !== undefined ? { preferred_language: nextPreferredLanguage } : {}),
     },
     select: {
       id: true,
@@ -89,6 +116,7 @@ export async function updateOwnerProfileService(
       phone: true,
       role: true,
       is_verified: true,
+      preferred_language: true,
     },
   });
 
@@ -100,6 +128,7 @@ export async function updateOwnerProfileService(
     type: user.type,
     verified: updated.is_verified,
     phone: updated.phone ?? null,
+    preferredLanguage: toPreferredLanguage(updated.preferred_language),
   };
 
   const profile = await getOwnerProfileService(updatedSessionUser);
@@ -110,8 +139,12 @@ export async function updateOwnerPasswordService(
   user: SessionUser,
   input: { currentPassword?: string; newPassword: string }
 ) {
-  if (!input.newPassword || input.newPassword.length < 8) {
-    throw Object.assign(new Error("Kata sandi baru minimal 8 karakter."), { status: 400 });
+  const pwCheck = evaluatePasswordStrength(input.newPassword, { email: user.email, name: user.name });
+  if (!pwCheck.isValid) {
+    throw Object.assign(
+      new Error(pwCheck.errors[0] || "Kata sandi baru belum memenuhi syarat keamanan."),
+      { status: 400 }
+    );
   }
 
   const cleanEmail = user.email.toLowerCase();

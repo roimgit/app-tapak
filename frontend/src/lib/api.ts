@@ -1,6 +1,15 @@
 import { BoundsFilter, ListingItem, ListingFilters } from "./types";
 
 const API_BASE = "/api/v1";
+const LISTINGS_CLIENT_CACHE_TTL_MS = 20_000;
+
+const listingsClientCache = new Map<string, { expiresAt: number; data: ListingItem[] }>();
+const inflightListingsClient = new Map<string, Promise<ListingItem[]>>();
+
+export function invalidateListingsClientCache(): void {
+  listingsClientCache.clear();
+  inflightListingsClient.clear();
+}
 
 export async function fetchListings(
   filters?: ListingFilters,
@@ -24,16 +33,39 @@ export async function fetchListings(
   }
 
   const queryStr = params.toString() ? `?${params.toString()}` : "";
-  const res = await fetch(`${API_BASE}/listings${queryStr}`, { credentials: "include" });
-  if (!res.ok) {
-    throw new Error("Gagal mengambil data properti dari server.");
+  const url = `${API_BASE}/listings${queryStr}`;
+
+  const cached = listingsClientCache.get(url);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
   }
 
-  const json = await res.json();
-  if (json.success && Array.isArray(json.data)) {
-    return json.data;
+  const inflight = inflightListingsClient.get(url);
+  if (inflight) {
+    return inflight;
   }
-  throw new Error(json.error || "Respons server tidak valid.");
+
+  const promise = fetch(url, { credentials: "include" })
+    .then(async (res) => {
+      if (!res.ok) {
+        throw new Error("Gagal mengambil data properti dari server.");
+      }
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        listingsClientCache.set(url, {
+          data: json.data,
+          expiresAt: Date.now() + LISTINGS_CLIENT_CACHE_TTL_MS,
+        });
+        return json.data as ListingItem[];
+      }
+      throw new Error(json.error || "Respons server tidak valid.");
+    })
+    .finally(() => {
+      inflightListingsClient.delete(url);
+    });
+
+  inflightListingsClient.set(url, promise);
+  return promise;
 }
 
 export async function fetchListingBySlug(slug: string): Promise<ListingItem | null> {

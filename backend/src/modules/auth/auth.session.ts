@@ -9,6 +9,7 @@ export interface SessionUser {
   type: "admin" | "email" | "google" | "kakao";
   verified: boolean;
   phone?: string | null;
+  preferredLanguage?: "ID" | "KOR" | "ENG" | null;
 }
 
 interface SessionPayload extends SessionUser {
@@ -29,7 +30,7 @@ function isSecureRuntime(): boolean {
   return process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
 }
 
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return configured;
@@ -90,6 +91,12 @@ export function verifySessionToken(token: string | undefined): SessionUser | nul
       type: parsed.type,
       verified: Boolean(parsed.verified),
       phone: parsed.phone ?? null,
+      preferredLanguage:
+        parsed.preferredLanguage === "ID" ||
+        parsed.preferredLanguage === "KOR" ||
+        parsed.preferredLanguage === "ENG"
+          ? parsed.preferredLanguage
+          : null,
     };
   } catch {
     return null;

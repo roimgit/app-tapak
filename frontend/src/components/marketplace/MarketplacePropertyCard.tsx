@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { MapPin, Bed, Bath, Maximize2, Map, ArrowUpRight } from "lucide-react";
 import { ListingItem } from "@/lib/types";
 import { formatRupiah } from "@/lib/utils";
+import { formatCombinedAreaLabel, isPositiveSpecNumber } from "@/lib/listing-specs";
 import { formatCertificateLabel } from "@/lib/marketplace-utils";
 import TapakImage from "@/components/ui/TapakImage";
 import VerificationBadge from "@/components/ui/VerificationBadge";
@@ -65,22 +66,34 @@ export default function MarketplacePropertyCard({ listing }: MarketplaceProperty
             {listing.title}
           </Link>
 
-          <div className="flex items-center gap-3.5 py-2 border-y border-[#E2E8F0] text-xs font-medium text-[#687280]">
-            <span className="inline-flex items-center gap-1">
-              <Bed className="w-3.5 h-3.5 text-[#687280]" />
-              {listing.bedrooms} KT
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Bath className="w-3.5 h-3.5 text-[#687280]" />
-              {listing.bathrooms} KM
-            </span>
-            <span className="inline-flex items-center gap-1 truncate">
-              <Maximize2 className="w-3.5 h-3.5 text-[#687280] shrink-0" />
-              {listing.land_area_sqm
-                ? `LT ${listing.land_area_sqm} / LB ${listing.area_sqm} m²`
-                : `${listing.area_sqm} m²`}
-            </span>
-          </div>
+          {(isPositiveSpecNumber(listing.bedrooms) ||
+            isPositiveSpecNumber(listing.bathrooms) ||
+            formatCombinedAreaLabel(listing.area_sqm, listing.land_area_sqm)) && (
+            <div className="flex items-center gap-3.5 py-2 border-y border-[#E2E8F0] text-xs font-medium text-[#687280]">
+              {isPositiveSpecNumber(listing.bedrooms) && (
+                <span className="inline-flex items-center gap-1">
+                  <Bed className="w-3.5 h-3.5 text-[#687280]" />
+                  {listing.bedrooms} KT
+                </span>
+              )}
+              {isPositiveSpecNumber(listing.bathrooms) && (
+                <span className="inline-flex items-center gap-1">
+                  <Bath className="w-3.5 h-3.5 text-[#687280]" />
+                  {listing.bathrooms} KM
+                </span>
+              )}
+              {(() => {
+                const areaLabel = formatCombinedAreaLabel(listing.area_sqm, listing.land_area_sqm);
+                if (!areaLabel) return null;
+                return (
+                  <span className="inline-flex items-center gap-1 truncate">
+                    <Maximize2 className="w-3.5 h-3.5 text-[#687280] shrink-0" />
+                    {areaLabel}
+                  </span>
+                );
+              })()}
+            </div>
+          )}
 
           <div className="text-xs text-[#687280] truncate">
             {isSale && listing.certificate_type

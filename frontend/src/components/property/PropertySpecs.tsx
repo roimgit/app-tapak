@@ -2,6 +2,7 @@ import React from "react";
 import { Bed, Bath, Maximize2, Car, Zap, Compass, Sofa, Droplets, Video, Play, Image as ImageIcon } from "lucide-react";
 import { ListingItem } from "@/lib/types";
 import { getUnitAmenityIcon } from "@/lib/amenity-icons";
+import { getActiveListingSpecs, ListingSpecKey } from "@/lib/listing-specs";
 
 interface PropertySpecsProps {
   listing: ListingItem;
@@ -30,12 +31,41 @@ function formatSpecValue(key: string, value: string | number): string {
   return String(value);
 }
 
+const EXCLUDED_SPEC_KEYS = new Set([
+  "virtual_tour_url",
+  "youtube_url",
+  "floor_plan_url",
+  "has_pending_update",
+  "pending_update",
+  "fee_items",
+  "rental_period",
+]);
+
+function isVisibleTechSpecEntry(key: string, val: unknown): boolean {
+  if (EXCLUDED_SPEC_KEYS.has(key)) return false;
+  if (val === undefined || val === null || val === false || typeof val === "object") return false;
+  if (typeof val === "number") return Number.isFinite(val) && val > 0;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return false;
+    const numericVal = Number(trimmed);
+    if (!Number.isNaN(numericVal)) return numericVal > 0;
+    return true;
+  }
+  return false;
+}
+
 export default function PropertySpecs({ listing }: PropertySpecsProps) {
   const { specs } = listing;
+  const activeSpecs = getActiveListingSpecs(listing);
+  const specIcons: Record<ListingSpecKey, React.ReactNode> = {
+    bedrooms: <Bed className="w-4 h-4" />,
+    bathrooms: <Bath className="w-4 h-4" />,
+    area_sqm: <Maximize2 className="w-4 h-4" />,
+    land_area_sqm: <Maximize2 className="w-4 h-4 opacity-60" />,
+  };
   const techSpecs = specs
-    ? Object.entries(specs).filter(
-        ([key, val]) => val !== undefined && !["virtual_tour_url", "youtube_url", "floor_plan_url"].includes(key)
-      )
+    ? Object.entries(specs).filter(([key, val]) => isVisibleTechSpecEntry(key, val))
     : [];
 
   return (
@@ -43,51 +73,24 @@ export default function PropertySpecs({ listing }: PropertySpecsProps) {
       <h2 className="text-lg font-bold text-[#111827] mb-4">Spesifikasi Hunian</h2>
 
       {/* Kamar, Luas */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-5 border-b border-slate-100">
-        <div className="p-3.5 rounded-[8px] bg-[#F3F6FB] border border-slate-200/60 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-[6px] bg-blue-100 text-[#3D77EE] flex items-center justify-center shrink-0">
-            <Bed className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="text-[11px] text-[#687280] block">Kamar Tidur</span>
-            <span className="text-sm font-bold text-[#111827]">{listing.bedrooms} KT</span>
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-[8px] bg-[#F3F6FB] border border-slate-200/60 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-[6px] bg-blue-100 text-[#3D77EE] flex items-center justify-center shrink-0">
-            <Bath className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="text-[11px] text-[#687280] block">Kamar Mandi</span>
-            <span className="text-sm font-bold text-[#111827]">{listing.bathrooms} KM</span>
-          </div>
-        </div>
-
-        {/* LB */}
-        <div className="p-3.5 rounded-[8px] bg-[#F3F6FB] border border-slate-200/60 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-[6px] bg-blue-100 text-[#3D77EE] flex items-center justify-center shrink-0">
-            <Maximize2 className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="text-[11px] text-[#687280] block">Luas Bangunan</span>
-            <span className="text-sm font-bold text-[#111827]">{listing.area_sqm} m²</span>
-          </div>
-        </div>
-
-        {/* LT (jika ada) */}
-        {listing.land_area_sqm && (
-          <div className="p-3.5 rounded-[8px] bg-[#F3F6FB] border border-slate-200/60 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[6px] bg-blue-100 text-[#3D77EE] flex items-center justify-center shrink-0">
-              <Maximize2 className="w-4 h-4 opacity-60" />
+      {activeSpecs.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-5 border-b border-slate-100">
+          {activeSpecs.map((spec) => (
+            <div
+              key={spec.key}
+              className="p-3.5 rounded-[8px] bg-[#F3F6FB] border border-slate-200/60 flex items-center gap-3"
+            >
+              <div className="w-9 h-9 rounded-[6px] bg-blue-100 text-[#3D77EE] flex items-center justify-center shrink-0">
+                {specIcons[spec.key]}
+              </div>
+              <div>
+                <span className="text-[11px] text-[#687280] block">{spec.label}</span>
+                <span className="text-sm font-bold text-[#111827]">{spec.valueText}</span>
+              </div>
             </div>
-            <div>
-              <span className="text-[11px] text-[#687280] block">Luas Tanah</span>
-              <span className="text-sm font-bold text-[#111827]">{listing.land_area_sqm} m²</span>
-            </div>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Spesifikasi Teknis */}
       {techSpecs.length > 0 && (

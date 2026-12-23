@@ -22,6 +22,7 @@ import {
 import type { AmenityPOI } from "@/lib/types";
 import { TransactionType, CertificateType, PriceStatus, PaymentMethod, PropertyFeeItem } from "@/lib/types";
 import { formatRupiah } from "@/lib/utils";
+import { invalidateListingsClientCache } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { AMENITY_ICON_OPTIONS, renderAmenityIconByName } from "@/lib/amenity-icons";
 import type { AmenityItem } from "@/lib/amenities-store";
@@ -840,6 +841,7 @@ export default function PropertyForm({ mode = "create", initialData }: PropertyF
         throw new Error(jsonRes.error || "Gagal menyimpan listing");
       }
 
+      invalidateListingsClientCache();
       alert(
         jsonRes.message ||
           (isEdit

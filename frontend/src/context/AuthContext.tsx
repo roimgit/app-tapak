@@ -9,6 +9,7 @@ export interface AuthUser {
   type?: string;
   verified?: boolean;
   phone?: string | null;
+  preferredLanguage?: "ID" | "KOR" | "ENG" | null;
   hasActiveSubscription?: boolean;
   activePackage?: string | null;
   quotaTotal?: number;
@@ -18,6 +19,7 @@ export interface AuthUser {
 interface AuthContextType {
   isAuthenticated: boolean;
   user: AuthUser | null;
+  authLoginSeq: number;
   login: (user: AuthUser, rememberDevice?: boolean) => void;
   updateUser: (partial: Partial<AuthUser>) => void;
   logout: () => void;
@@ -27,6 +29,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   isAuthenticated: false,
   user: null,
+  authLoginSeq: 0,
   login: () => {},
   updateUser: () => {},
   logout: () => {},
@@ -36,6 +39,7 @@ const AuthContext = createContext<AuthContextType>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authLoginSeq, setAuthLoginSeq] = useState(0);
 
   useEffect(() => {
     // 1. Verifikasi sesi server via cookie HttpOnly tertandatangani (/api/auth/me)
@@ -58,6 +62,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           if (typeof window !== "undefined" && window.location.search.includes("auth=")) {
+            const search = window.location.search;
+            if (search.includes("auth=google_success") || search.includes("auth=kakao_success")) {
+              setAuthLoginSeq((prev) => prev + 1);
+            }
             window.history.replaceState({}, "", window.location.pathname);
           }
         } else {
@@ -92,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = (userData: AuthUser, rememberDevice = false) => {
     setUser(userData);
     setIsAuthenticated(true);
+    setAuthLoginSeq((prev) => prev + 1);
     try {
       sessionStorage.setItem("tapak_owner_session", JSON.stringify(userData));
       if (rememberDevice) {
@@ -160,7 +169,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, updateUser, logout, checkAuth }}>
+    <AuthContext.Provider
+      value={{ isAuthenticated, user, authLoginSeq, login, updateUser, logout, checkAuth }}
+    >
       {children}
     </AuthContext.Provider>
   );

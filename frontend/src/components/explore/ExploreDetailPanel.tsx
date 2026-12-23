@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ListingItem } from "@/lib/types";
 import { formatRupiah, formatWhatsAppUrl } from "@/lib/utils";
+import { getActiveListingSpecs, ListingSpecKey } from "@/lib/listing-specs";
 import VerificationBadge from "@/components/ui/VerificationBadge";
 import TapakImage from "@/components/ui/TapakImage";
 import ExploreNearbyAmenities from "./ExploreNearbyAmenities";
@@ -36,6 +37,14 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
   const { checkAuth, isAuthenticated, user } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const activeSpecs = getActiveListingSpecs(listing);
+
+  const specIcons: Record<ListingSpecKey, React.ReactNode> = {
+    bedrooms: <Bed className="w-3.5 h-3.5" />,
+    bathrooms: <Bath className="w-3.5 h-3.5" />,
+    area_sqm: <Maximize2 className="w-3.5 h-3.5" />,
+    land_area_sqm: <Maximize2 className="w-3.5 h-3.5 opacity-60" />,
+  };
   const images = listing.images?.length > 0 ? listing.images : [
     "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80"
   ];
@@ -243,59 +252,24 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
         </div>
 
         {/* Spesifikasi Ringkas */}
-        <div className="px-3.5 sm:px-4 py-3 border-b border-[#E2E8F0]">
-          <div className={`grid ${listing.land_area_sqm ? "grid-cols-4" : "grid-cols-3"} gap-2`}>
-            <div className="p-2.5 rounded-[8px] bg-slate-50 border border-[#E2E8F0] flex items-center gap-2">
-              <div className="w-7 h-7 rounded-[6px] bg-blue-50 text-[#3D77EE] flex items-center justify-center shrink-0">
-                <Bed className="w-3.5 h-3.5" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[10px] text-[#687280] block">Kamar Tidur</span>
-                <span className="text-xs font-bold text-[#111827] truncate block">
-                  {listing.bedrooms} KT
-                </span>
-              </div>
-            </div>
-
-            <div className="p-2.5 rounded-[8px] bg-slate-50 border border-[#E2E8F0] flex items-center gap-2">
-              <div className="w-7 h-7 rounded-[6px] bg-blue-50 text-[#3D77EE] flex items-center justify-center shrink-0">
-                <Bath className="w-3.5 h-3.5" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[10px] text-[#687280] block">Kamar Mandi</span>
-                <span className="text-xs font-bold text-[#111827] truncate block">
-                  {listing.bathrooms} KM
-                </span>
-              </div>
-            </div>
-
-            <div className="p-2.5 rounded-[8px] bg-slate-50 border border-[#E2E8F0] flex items-center gap-2">
-              <div className="w-7 h-7 rounded-[6px] bg-blue-50 text-[#3D77EE] flex items-center justify-center shrink-0">
-                <Maximize2 className="w-3.5 h-3.5" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[10px] text-[#687280] block">Luas Bangunan</span>
-                <span className="text-xs font-bold text-[#111827] truncate block">
-                  {listing.area_sqm} m²
-                </span>
-              </div>
-            </div>
-
-            {listing.land_area_sqm ? (
-              <div className="p-2.5 rounded-[8px] bg-slate-50 border border-[#E2E8F0] flex items-center gap-2">
-                <div className="w-7 h-7 rounded-[6px] bg-blue-50 text-[#3D77EE] flex items-center justify-center shrink-0">
-                  <Maximize2 className="w-3.5 h-3.5 opacity-60" />
+        {activeSpecs.length > 0 && (
+          <div className="px-3.5 sm:px-4 py-3 border-b border-[#E2E8F0]">
+            <div className="flex flex-wrap gap-2">
+              {activeSpecs.map((spec) => (
+                <div
+                  key={spec.key}
+                  title={spec.label}
+                  className="px-3 py-2 rounded-[8px] bg-slate-50 border border-[#E2E8F0] inline-flex items-center gap-2 whitespace-nowrap"
+                >
+                  <div className="w-7 h-7 rounded-[6px] bg-blue-50 text-[#3D77EE] flex items-center justify-center shrink-0">
+                    {specIcons[spec.key]}
+                  </div>
+                  <span className="text-xs font-bold text-[#111827]">{spec.shortText}</span>
                 </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] text-[#687280] block">Luas Tanah</span>
-                  <span className="text-xs font-bold text-[#111827] truncate block">
-                    {listing.land_area_sqm} m²
-                  </span>
-                </div>
-              </div>
-            ) : null}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Tur 360° Interior Properti */}
         <div className="px-3.5 sm:px-4 py-3 border-b border-[#E2E8F0]">
@@ -411,12 +385,13 @@ export default function ExploreDetailPanel({ listing, onBack }: ExploreDetailPan
         </div>
 
         {/* Deskripsi Hunian */}
-        <div className="px-3.5 sm:px-4 py-3.5 border-b border-[#E2E8F0]">
-          <h3 className="font-bold text-xs sm:text-sm text-[#111827] mb-1.5">Tentang Hunian Ini</h3>
-          <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
-            {listing.description}
-          </p>
-        </div>
+        {listing.description && (
+          <div className="px-3.5 sm:px-4 py-4 border-b border-[#E2E8F0]">
+            <p className="text-sm sm:text-[15px] text-[#374151] leading-relaxed whitespace-pre-line">
+              {listing.description}
+            </p>
+          </div>
+        )}
 
         {/* Fasilitas Unit */}
         {listing.amenities?.length > 0 && (

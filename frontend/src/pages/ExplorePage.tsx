@@ -20,12 +20,28 @@ export default function ExplorePage() {
 
   const [allListings, setAllListings] = useState<ListingItem[]>([]);
   const [mapBounds, setMapBounds] = useState<BoundsFilter | undefined>(undefined);
+  const [loadedKey, setLoadedKey] = useState<string>("");
   const [isListOpen, setIsListOpen] = useState(true);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
   const [hoveredListingId, setHoveredListingId] = useState<string | null>(null);
   const [detailedListingId, setDetailedListingId] = useState<string | null>(null);
   const [hydratedDetail, setHydratedDetail] = useState<ListingItem | null>(null);
   const [mobileView, setMobileView] = useState<"list" | "map">("list");
+
+  const requestKey = useMemo(
+    () =>
+      JSON.stringify({
+        q: searchQuery.trim(),
+        t: selectedType,
+        c: selectedCity,
+        vr: selectedTier,
+        tx: selectedTransactionType,
+        b: mapBounds || null,
+        s: urlSlug,
+      }),
+    [searchQuery, selectedType, selectedCity, selectedTier, selectedTransactionType, mapBounds, urlSlug]
+  );
+  const isLoading = loadedKey !== requestKey;
 
   const handledSlugRef = useRef<string | null>(null);
   const pinnedDeepLinkRef = useRef<ListingItem | null>(null);
@@ -100,11 +116,14 @@ export default function ExplorePage() {
       }
 
       setAllListings(merged);
+      setLoadedKey(requestKey);
+    }).catch(() => {
+      if (!cancelled) setLoadedKey(requestKey);
     });
     return () => {
       cancelled = true;
     };
-  }, [searchQuery, selectedType, selectedCity, selectedTier, selectedTransactionType, mapBounds, urlSlug]);
+  }, [searchQuery, selectedType, selectedCity, selectedTier, selectedTransactionType, mapBounds, urlSlug, requestKey]);
 
   const selectedSummaryListing = useMemo(() => {
     if (!detailedListingId) return null;
@@ -204,6 +223,7 @@ export default function ExplorePage() {
           ) : (
             <ExploreListPanel
               listings={allListings}
+              isLoading={isLoading}
               selectedListingId={selectedListingId}
               hoveredListingId={hoveredListingId}
               onSelectListing={handleSelectListing}

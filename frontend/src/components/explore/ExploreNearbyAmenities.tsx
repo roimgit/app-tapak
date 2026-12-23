@@ -313,7 +313,7 @@ export default function ExploreNearbyAmenities({
                 amenities={amenities}
                 selectedCategory={selectedCategory}
                 focusedPoi={focusedPoi}
-                heightClass="h-[240px] sm:h-[260px]"
+                heightClass="h-[360px] sm:h-[420px]"
               />
             </div>
           )}

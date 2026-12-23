@@ -1,4 +1,5 @@
 export const DEFAULT_SITE_SETTINGS = {
+  defaultLanguage: "ID" as const,
   branding: {
     logoType: "text",
     logoText: "Tapak",

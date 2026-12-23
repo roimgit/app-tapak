@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { Lock, CheckCircle2 } from "lucide-react";
+import PasswordStrengthMeter from "@/components/auth/PasswordStrengthMeter";
+import { evaluatePasswordStrength } from "@/lib/auth-validation";
 
 interface ProfilePasswordFormProps {
   hasPassword: boolean;
+  email?: string;
+  name?: string;
   onUpdatePassword: (payload: {
     currentPassword?: string;
     newPassword: string;
@@ -11,6 +15,8 @@ interface ProfilePasswordFormProps {
 
 export default function ProfilePasswordForm({
   hasPassword,
+  email,
+  name,
   onUpdatePassword,
 }: ProfilePasswordFormProps) {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -23,8 +29,12 @@ export default function ProfilePasswordForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      setFeedback({ type: "error", text: "Kata sandi baru minimal 8 karakter." });
+    const pwCheck = evaluatePasswordStrength(newPassword, { email, name });
+    if (!pwCheck.isValid) {
+      setFeedback({
+        type: "error",
+        text: pwCheck.errors[0] || "Kata sandi baru belum memenuhi syarat keamanan.",
+      });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -129,6 +139,8 @@ export default function ProfilePasswordForm({
           />
         </div>
       </div>
+
+      <PasswordStrengthMeter password={newPassword} email={email} name={name} />
 
       <div className="flex justify-end pt-1">
         <button

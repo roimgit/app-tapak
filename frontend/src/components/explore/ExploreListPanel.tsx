@@ -5,6 +5,7 @@ import { ListingItem } from "@/lib/types";
 
 interface ExploreListPanelProps {
   listings: ListingItem[];
+  isLoading?: boolean;
   selectedListingId: string | null;
   hoveredListingId?: string | null;
   onSelectListing: (id: string) => void;
@@ -17,6 +18,7 @@ interface ExploreListPanelProps {
 
 export default function ExploreListPanel({
   listings,
+  isLoading = false,
   selectedListingId,
   hoveredListingId,
   onSelectListing,
@@ -45,7 +47,13 @@ export default function ExploreListPanel({
       <div className="shrink-0 z-30 bg-white px-3.5 sm:px-4 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between shadow-2xs">
         <div>
           <h2 className="text-xs sm:text-[13px] font-bold text-[#111827]">
-            Daftar <span className="text-[#3D77EE]">{listings.length}</span> hunian
+            {isLoading && listings.length === 0 ? (
+              "Memuat daftar hunian..."
+            ) : (
+              <>
+                Daftar <span className="text-[#3D77EE]">{listings.length}</span> hunian
+              </>
+            )}
           </h2>
           <p className="text-[10.5px] text-[#687280]">
             Klik item untuk meninjau lokasi di peta
@@ -65,7 +73,23 @@ export default function ExploreListPanel({
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-0 slim-scrollbar">
-        {listings.length > 0 ? (
+        {isLoading && listings.length === 0 ? (
+          <div className="p-3.5 space-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="flex gap-3 p-3 rounded-[12px] border border-[#E2E8F0] animate-pulse"
+              >
+                <div className="w-24 h-20 rounded-[8px] bg-slate-100 shrink-0" />
+                <div className="flex-1 space-y-2 py-1">
+                  <div className="h-3.5 bg-slate-100 rounded w-3/4" />
+                  <div className="h-3 bg-slate-100 rounded w-1/2" />
+                  <div className="h-4 bg-slate-100 rounded w-1/3 mt-2" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : listings.length > 0 ? (
           <div className="pb-10">
             {listings.map((listing) => (
               <div key={listing.id} id={`property-card-${listing.id}`}>

@@ -6,6 +6,7 @@ import {
   issueOAuthStateCookie,
   setSessionCookie,
 } from "./auth.session";
+import { toPreferredLanguage } from "./auth.validation";
 
 interface KakaoTokenResponse {
   access_token?: string;
@@ -149,6 +150,7 @@ async function resolveKakaoSessionUser(profile: KakaoUserResponse): Promise<Sess
       type: "kakao",
       verified: true,
       phone: dbUser.phone ?? null,
+      preferredLanguage: toPreferredLanguage(dbUser.preferred_language),
     };
   } catch {
     console.warn("[KakaoAuth] Database sedang tidak dapat dijangkau, melanjutkan dengan sesi terverifikasi.");
@@ -160,6 +162,7 @@ async function resolveKakaoSessionUser(profile: KakaoUserResponse): Promise<Sess
       type: "kakao",
       verified: true,
       phone: null,
+      preferredLanguage: null,
     };
   }
 }

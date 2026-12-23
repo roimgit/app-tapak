@@ -10,7 +10,6 @@ import MarketplaceGridState from "@/components/marketplace/MarketplaceGridState"
 export default function MarketplacePage() {
   const {
     listings,
-    categoryCounts,
     availableCities,
     isLoading,
     error,
@@ -33,7 +32,6 @@ export default function MarketplacePage() {
         query={filters.q}
         transactionType={filters.transaction_type}
         selectedType={filters.type}
-        categoryCounts={categoryCounts}
         onQueryChange={(val) => setFilter("q", val)}
         onTransactionTypeChange={(val) => setFilter("transaction_type", val)}
         onCategoryChange={(val) => setFilter("type", val)}

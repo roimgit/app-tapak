@@ -1,10 +1,17 @@
 import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
 import {
+  createEmailVerificationForUserService,
   getUserByEmailService,
   loginUserService,
   registerUserService,
+  requestPasswordResetService,
+  resetPasswordByTokenService,
+  verifyEmailByTokenService,
+  verifyEmailOtpService,
 } from "./auth.service";
+import { issueEmailOtp, issueEmailVerificationToken } from "./auth.tokens";
+import { sendPasswordResetEmail, sendVerificationEmail } from "./auth.email";
 import {
   SessionUser,
   clearSessionCookies,
@@ -14,6 +21,7 @@ import {
   setSessionCookie,
 } from "./auth.session";
 import { prisma } from "../../config/prisma";
+import { toPreferredLanguage } from "./auth.validation";
 
 export async function loginHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -27,7 +35,11 @@ export async function loginHandler(req: Request, res: Response, next: NextFuncti
     const result = await loginUserService(email, password);
 
     if (!result.success || !result.user) {
-      res.status(result.status || 400).json({ success: false, error: result.error });
+      res.status(result.status || 400).json({
+        success: false,
+        error: result.error,
+        ...(result.needsVerification ? { needsVerification: true } : {}),
+      });
       return;
     }
 
@@ -42,29 +54,250 @@ export async function loginHandler(req: Request, res: Response, next: NextFuncti
   }
 }
 
+function resolveRequestBaseUrl(req: Request): string {
+  const configured = process.env.FRONTEND_APP_URL?.trim();
+  if (process.env.NODE_ENV !== "production") {
+    const origin = typeof req.headers.origin === "string" ? req.headers.origin.trim() : "";
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+      return origin;
+    }
+    const forwardedHost = typeof req.headers["x-forwarded-host"] === "string"
+      ? req.headers["x-forwarded-host"].trim()
+      : "";
+    if (/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(forwardedHost)) {
+      return `${req.protocol || "http"}://${forwardedHost}`;
+    }
+    const referer = typeof req.headers.referer === "string" ? req.headers.referer.trim() : "";
+    if (referer) {
+      try {
+        const refOrigin = new URL(referer).origin;
+        if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(refOrigin)) {
+          return refOrigin;
+        }
+      } catch {
+        // ignore invalid referer
+      }
+    }
+    const host = typeof req.headers.host === "string" ? req.headers.host.trim() : "";
+    if (/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) {
+      return "http://localhost:5173";
+    }
+  }
+  return configured || "http://localhost:5173";
+}
+
 export async function registerHandler(
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    const { email, password, name, phone } = req.body ?? {};
+    const { email, password, name, phone, preferredLanguage } = req.body ?? {};
     if (typeof email !== "string" || typeof password !== "string") {
       res.status(400).json({ success: false, error: "Email dan kata sandi wajib diisi." });
       return;
     }
-
-    const result = await registerUserService(email, password, name, phone);
-    if (!result.success || !result.user) {
-      res.status(result.status || 400).json({ success: false, error: result.error });
+    if (
+      (name !== undefined && name !== null && typeof name !== "string") ||
+      (phone !== undefined && phone !== null && typeof phone !== "string") ||
+      (preferredLanguage !== undefined && preferredLanguage !== null && typeof preferredLanguage !== "string")
+    ) {
+      res.status(400).json({
+        success: false,
+        error: "Format nama, nomor telepon, dan bahasa harus berupa teks.",
+      });
       return;
     }
 
-    setSessionCookie(res, result.user);
+    const result = await registerUserService(email, password, name, phone, preferredLanguage);
+    if (!result.success || !result.user) {
+      res.status(result.status || 400).json({
+        success: false,
+        error: result.error,
+        ...(result.needsVerification ? { needsVerification: true } : {}),
+      });
+      return;
+    }
+
+    const baseUrl = resolveRequestBaseUrl(req);
+    const token = issueEmailVerificationToken({ id: result.user.id, email: result.user.email });
+    const otpCode = issueEmailOtp("verify_email", { id: result.user.id, email: result.user.email });
+    const verificationUrl = `${baseUrl}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
+    const emailRes = await sendVerificationEmail({
+      to: result.user.email,
+      name: result.user.name,
+      otpCode,
+      verificationUrl,
+    });
+
+    const isProd = process.env.NODE_ENV === "production";
     res.status(201).json({
       success: true,
-      user: result.user,
+      email: result.user.email,
+      deliveredViaResend: emailRes.delivered,
+      notice: emailRes.notice,
+      ...(!emailRes.delivered && !isProd ? { verificationLink: verificationUrl, otpCode } : {}),
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function verifyEmailHandler(req: Request, res: Response): Promise<void> {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  const baseUrl = resolveRequestBaseUrl(req);
+
+  if (!token) {
+    res.redirect(`${baseUrl}/login?error=invalid_token`);
+    return;
+  }
+
+  try {
+    const result = await verifyEmailByTokenService(token);
+    if (!result.ok) {
+      res.redirect(`${baseUrl}/login?error=${result.reason}`);
+      return;
+    }
+    res.redirect(`${baseUrl}/login?verified=true&email=${encodeURIComponent(result.email)}`);
+  } catch {
+    res.redirect(`${baseUrl}/login?error=invalid_token`);
+  }
+}
+
+export async function resendVerificationHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { email } = req.body ?? {};
+    if (typeof email !== "string" || !email.trim()) {
+      res.status(400).json({ success: false, error: "Alamat email wajib diisi." });
+      return;
+    }
+
+    const result = await createEmailVerificationForUserService(email);
+    if (!result.success) {
+      res.status(result.status).json({ success: false, error: result.error });
+      return;
+    }
+
+    const baseUrl = resolveRequestBaseUrl(req);
+    const verificationUrl = `${baseUrl}/api/auth/verify-email?token=${encodeURIComponent(result.token)}`;
+    const emailRes = await sendVerificationEmail({
+      to: result.email,
+      name: result.name,
+      otpCode: result.otpCode,
+      verificationUrl,
+    });
+
+    const isProd = process.env.NODE_ENV === "production";
+    res.json({
+      success: true,
+      email: result.email,
+      deliveredViaResend: emailRes.delivered,
+      notice: emailRes.notice,
+      ...(!emailRes.delivered && !isProd
+        ? { verificationLink: verificationUrl, otpCode: result.otpCode }
+        : {}),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function verifyCodeHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { email, code } = req.body ?? {};
+    if (typeof email !== "string" || typeof code !== "string") {
+      res.status(400).json({ success: false, error: "Email dan kode verifikasi wajib diisi." });
+      return;
+    }
+
+    const result = await verifyEmailOtpService(email, code);
+    if (!result.success) {
+      res.status(result.status).json({ success: false, error: result.error });
+      return;
+    }
+
+    res.json({ success: true, email: result.email, message: "Email berhasil diverifikasi." });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function forgotPasswordHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { email } = req.body ?? {};
+    if (typeof email !== "string" || !email.trim()) {
+      res.status(400).json({ success: false, error: "Alamat email wajib diisi." });
+      return;
+    }
+
+    const result = await requestPasswordResetService(email);
+    if (!result.success) {
+      res.status(result.status).json({
+        success: false,
+        error: result.error,
+        notRegistered: result.notRegistered,
+      });
+      return;
+    }
+
+    const baseUrl = resolveRequestBaseUrl(req);
+    const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(result.token)}&email=${encodeURIComponent(result.email)}`;
+    const emailRes = await sendPasswordResetEmail({
+      to: result.email,
+      name: result.name,
+      otpCode: result.otpCode,
+      resetUrl,
+    });
+
+    const isProd = process.env.NODE_ENV === "production";
+    res.json({
+      success: true,
+      email: result.email,
+      deliveredViaResend: emailRes.delivered,
+      notice: emailRes.notice,
+      ...(!emailRes.delivered && !isProd ? { resetLink: resetUrl, otpCode: result.otpCode } : {}),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resetPasswordHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { token, code, email, newPassword } = req.body ?? {};
+    if (typeof email !== "string" || typeof newPassword !== "string") {
+      res.status(400).json({ success: false, error: "Parameter reset kata sandi tidak lengkap." });
+      return;
+    }
+
+    const result = await resetPasswordByTokenService({
+      token: typeof token === "string" ? token : undefined,
+      code: typeof code === "string" ? code : undefined,
+      email,
+      newPassword,
+    });
+    if (!result.success) {
+      res.status(result.status).json({ success: false, error: result.error });
+      return;
+    }
+
+    res.json({ success: true, message: "Kata sandi berhasil diperbarui." });
   } catch (error) {
     next(error);
   }
@@ -107,6 +340,7 @@ export async function meHandler(req: Request, res: Response, next: NextFunction)
             phone: dbUser.phone ?? null,
             type: sessionUser.type,
             verified: dbUser.is_verified,
+            preferredLanguage: toPreferredLanguage(dbUser.preferred_language),
             hasActiveSubscription: Boolean(activeSub),
             activePackage: activeSub?.package_name ?? null,
             quotaTotal: activeSub?.quota_total ?? 0,
@@ -213,6 +447,7 @@ export async function googleCallbackHandler(req: Request, res: Response): Promis
     let userId = `usr_${crypto.createHash("sha256").update(cleanEmail).digest("hex").slice(0, 16)}`;
     let userRole = adminEmail && cleanEmail === adminEmail ? "SUPER_ADMIN" : "USER";
     let userName = userData.name || cleanEmail.split("@")[0];
+    let preferredLanguage = toPreferredLanguage(undefined);
 
     try {
       const dbUser = await prisma.user.upsert({
@@ -231,6 +466,7 @@ export async function googleCallbackHandler(req: Request, res: Response): Promis
       userId = dbUser.id;
       userRole = dbUser.role;
       userName = dbUser.name || userName;
+      preferredLanguage = toPreferredLanguage(dbUser.preferred_language);
     } catch {
       console.warn("[GoogleAuth] Database sedang tidak dapat dijangkau, melanjutkan dengan sesi terverifikasi.");
     }
@@ -243,6 +479,7 @@ export async function googleCallbackHandler(req: Request, res: Response): Promis
       type: "google",
       verified: true,
       phone: null,
+      preferredLanguage,
     };
 
     setSessionCookie(res, sessionUser);

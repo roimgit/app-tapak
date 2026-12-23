@@ -7,6 +7,7 @@ import PropertyMetricsRibbon from "./PropertyMetricsRibbon";
 import PropertyPagination from "./PropertyPagination";
 import { Link } from "react-router-dom";
 import { Building2, Plus } from "lucide-react";
+import { invalidateListingsClientCache } from "@/lib/api";
 
 const ITEMS_PER_PAGE = 4;
 
@@ -56,6 +57,8 @@ export default function PropertyListClient({
         deletedIdsRef.current.delete(id);
         setProperties(previousProperties);
         alert("Gagal menghapus listing. Silakan coba kembali.");
+      } else {
+        invalidateListingsClientCache();
       }
     } catch (err) {
       console.error("Delete error:", err);

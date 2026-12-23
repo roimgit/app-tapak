@@ -6,6 +6,7 @@ import type { Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
 import { ChevronRight } from "lucide-react";
 import { ListingItem, BoundsFilter } from "@/lib/types";
 import { formatRupiah, formatShortRupiah, debounce } from "@/lib/utils";
+import { formatCombinedAreaLabel, isPositiveSpecNumber } from "@/lib/listing-specs";
 
 interface InteractiveMapProps {
   listings: ListingItem[];
@@ -187,12 +188,12 @@ export default function InteractiveMap({
         maxZoom: 19,
       }).addTo(map);
 
-      // Pastikan ukuran peta disinkronkan ke layar
+      // Pastikan ukuran peta disinkronkan ke layar tanpa memicu refetch bounds
       setTimeout(() => {
-        if (map) map.invalidateSize();
+        if (map) map.invalidateSize({ animate: false, pan: false });
       }, 150);
       setTimeout(() => {
-        if (map) map.invalidateSize();
+        if (map) map.invalidateSize({ animate: false, pan: false });
       }, 500);
 
       const debouncedBoundsChange = debounce((activeMap: LeafletMap) => {
@@ -206,7 +207,7 @@ export default function InteractiveMap({
         });
       }, 300);
 
-      map.on("moveend", () => {
+      map.on("dragend", () => {
         if (!suppressBoundsRef.current) debouncedBoundsChange(map);
       });
       map.on("zoomend", () => {
@@ -281,6 +282,21 @@ export default function InteractiveMap({
       const safeCity = escapeHtml(item.city || "");
       const safeType = escapeHtml((item.property_type || "Hunian").toUpperCase());
       const formattedPrice = formatRupiah(item.price);
+      const areaLabel = formatCombinedAreaLabel(item.area_sqm, item.land_area_sqm);
+      const popupSpecTokens: string[] = [];
+      if (isPositiveSpecNumber(item.bedrooms)) {
+        popupSpecTokens.push(`<span style="display: inline-flex; align-items: center; gap: 4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>${item.bedrooms} KT</span>`);
+      }
+      if (isPositiveSpecNumber(item.bathrooms)) {
+        popupSpecTokens.push(`<span style="display: inline-flex; align-items: center; gap: 4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-.5C4.683 3 4 3.683 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><line x1="10" x2="8" y1="5" y2="7"/><line x1="2" x2="22" y1="12" y2="12"/></svg>${item.bathrooms} KM</span>`);
+      }
+      if (areaLabel) {
+        popupSpecTokens.push(`<span style="display: inline-flex; align-items: center; gap: 4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>${escapeHtml(areaLabel)}</span>`);
+      }
+      const popupSpecRow =
+        popupSpecTokens.length > 0
+          ? `<div style="display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid #F1F5F9; border-bottom: 1px solid #F1F5F9; margin-bottom: 8px; font-size: 11px; color: #64748B; font-weight: 500;">${popupSpecTokens.join("")}</div>`
+          : "";
 
       const popupContent = `
         <div class="tapak-explore-popup" style="width: 270px; padding: 10px; font-family: var(--font-inter), system-ui, sans-serif; box-sizing: border-box;">
@@ -313,20 +329,7 @@ export default function InteractiveMap({
               ${safeDistrict}${safeCity ? `, ${safeCity}` : ""}
             </p>
 
-            <div style="display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid #F1F5F9; border-bottom: 1px solid #F1F5F9; margin-bottom: 8px; font-size: 11px; color: #64748B; font-weight: 500;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>
-                ${item.bedrooms} KT
-              </span>
-              <span style="display: inline-flex; align-items: center; gap: 4px;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-.5C4.683 3 4 3.683 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><line x1="10" x2="8" y1="5" y2="7"/><line x1="2" x2="22" y1="12" y2="12"/></svg>
-                ${item.bathrooms} KM
-              </span>
-              <span style="display: inline-flex; align-items: center; gap: 4px;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
-                ${item.area_sqm} m²
-              </span>
-            </div>
+            ${popupSpecRow}
 
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px;">
               <div>

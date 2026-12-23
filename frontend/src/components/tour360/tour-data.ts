@@ -1,4 +1,5 @@
 import { ListingItem } from "@/lib/types";
+import { isPositiveSpecNumber } from "@/lib/listing-specs";
 import { Tour360Room } from "./types";
 
 /**
@@ -72,6 +73,25 @@ const PANORAMAS = {
 export function getTourRoomsForListing(listing: ListingItem): Tour360Room[] {
   const isCommercial = listing.property_type === "Ruko" || listing.property_type === "Kantor" || listing.property_type === "Gudang";
   const isLandedOrVilla = listing.property_type === "Rumah" || listing.property_type === "Vila";
+  const livingSpecHighlight = isPositiveSpecNumber(listing.area_sqm)
+    ? `Luas Bangunan ${listing.area_sqm} m² • Aksen Kayu & Marmer`
+    : isPositiveSpecNumber(listing.land_area_sqm)
+      ? `Luas Tanah ${listing.land_area_sqm} m² • Aksen Kayu & Marmer`
+      : "Desain Modern • Aksen Kayu & Marmer";
+  const bedroomSpecHighlight = isPositiveSpecNumber(listing.bedrooms)
+    ? `${listing.bedrooms} Kamar Tidur • Privasi Maksimal`
+    : "Kamar Tidur Utama • Privasi Maksimal";
+  const bathroomSpecHighlight = isPositiveSpecNumber(listing.bathrooms)
+    ? `${listing.bathrooms} Kamar Mandi • Sanitari Modern`
+    : "Kamar Mandi En-Suite • Sanitari Modern";
+  const gardenArea = isPositiveSpecNumber(listing.land_area_sqm)
+    ? listing.land_area_sqm
+    : isPositiveSpecNumber(listing.area_sqm)
+      ? listing.area_sqm
+      : null;
+  const gardenSpecHighlight = gardenArea
+    ? `Luas Tanah ${gardenArea} m² • Suasana Sejuk`
+    : "Taman Tropis • Suasana Sejuk";
 
   if (isCommercial) {
     return [
@@ -164,7 +184,7 @@ export function getTourRoomsForListing(listing: ListingItem): Tour360Room[] {
       category: "LIVING",
       panoramaUrl: PANORAMAS.living,
       description: "Ruang keluarga lapang dengan sirkulasi udara silang dan pencahayaan alami melimpah.",
-      specsHighlight: `Luas Bangunan ${listing.area_sqm} m² • Aksen Kayu & Marmer`,
+      specsHighlight: livingSpecHighlight,
       hotspots: [
         {
           id: "hs-to-bedroom",
@@ -214,7 +234,7 @@ export function getTourRoomsForListing(listing: ListingItem): Tour360Room[] {
       category: "BEDROOM",
       panoramaUrl: PANORAMAS.bedroom,
       description: "Kamar tidur utama bernuansa hangat dengan tempat tidur ukuran King dan lemari built-in.",
-      specsHighlight: `${listing.bedrooms} Kamar Tidur • Privasi Maksimal`,
+      specsHighlight: bedroomSpecHighlight,
       hotspots: [
         {
           id: "hs-back-to-living",
@@ -248,7 +268,7 @@ export function getTourRoomsForListing(listing: ListingItem): Tour360Room[] {
       category: "BATHROOM",
       panoramaUrl: PANORAMAS.bathroom,
       description: "Kamar mandi bersih dengan shower kaca tempered, water heater terpasang, dan sanitari premium.",
-      specsHighlight: `${listing.bathrooms} Kamar Mandi • Sanitari Modern`,
+      specsHighlight: bathroomSpecHighlight,
       hotspots: [
         {
           id: "hs-back-to-bed",
@@ -275,7 +295,7 @@ export function getTourRoomsForListing(listing: ListingItem): Tour360Room[] {
           category: "BALCONY",
           panoramaUrl: PANORAMAS.garden,
           description: "Halaman asri dengan tanaman tropis hijau, cocok untuk area bersantai pagi dan sore hari.",
-          specsHighlight: `Luas Tanah ${listing.land_area_sqm || listing.area_sqm} m² • Suasana Sejuk`,
+          specsHighlight: gardenSpecHighlight,
           hotspots: [
             {
               id: "hs-back-to-living-garden",

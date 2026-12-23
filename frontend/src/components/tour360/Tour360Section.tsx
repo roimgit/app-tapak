@@ -48,9 +48,6 @@ export default function Tour360Section({ listing, compact = false }: Tour360Sect
                 Interaktif
               </span>
             </div>
-            <p className="text-[11px] text-[#687280]">
-              Jelajahi bagian dalam dan sudut ruangan hunian secara imersif
-            </p>
           </div>
         </div>
 

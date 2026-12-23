@@ -51,9 +51,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <LanguageProvider>
-          <GoogleTranslateWidget />
-          <SiteSettingsProvider>
+        <SiteSettingsProvider>
+          <LanguageProvider>
+            <GoogleTranslateWidget />
             <Routes>
               {/* Public Portal with Global Header & Footer */}
               <Route path="/" element={<MainLayout />}>
@@ -112,8 +112,8 @@ export default function App() {
               {/* 404 Not Found Page */}
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
-          </SiteSettingsProvider>
-        </LanguageProvider>
+          </LanguageProvider>
+        </SiteSettingsProvider>
       </AuthProvider>
     </BrowserRouter>
   );

@@ -1,23 +1,19 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  Lock,
-  Eye,
-  EyeOff,
-  CheckCircle2,
-  AlertCircle,
-  ArrowRight,
-  ShieldCheck,
-  KeyRound,
-} from "lucide-react";
+import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, ArrowRight, ShieldCheck, KeyRound } from "lucide-react";
+import { resetPasswordApi } from "@/lib/auth-api";
+import PasswordStrengthMeter from "@/components/auth/PasswordStrengthMeter";
+import { evaluatePasswordStrength } from "@/lib/auth-validation";
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const token = searchParams.get("token") || "";
-  const email = searchParams.get("email") || "";
+  const initialEmail = searchParams.get("email") || "";
 
+  const [email, setEmail] = useState(initialEmail);
+  const [otpCode, setOtpCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -30,13 +26,19 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError(null);
 
-    if (!token || !email) {
-      setError("Tautan reset kata sandi tidak valid atau parameter tidak lengkap.");
+    if (!email.trim()) {
+      setError("Alamat email wajib diisi.");
       return;
     }
 
-    if (password.length < 8) {
-      setError("Kata sandi baru minimal harus 8 karakter.");
+    if (!token && otpCode.replace(/\D/g, "").length !== 6) {
+      setError("Masukkan kode OTP 6 digit dari email Anda.");
+      return;
+    }
+
+    const pwCheck = evaluatePasswordStrength(password, { email });
+    if (!pwCheck.isValid) {
+      setError(pwCheck.errors[0] || "Kata sandi baru belum memenuhi syarat keamanan.");
       return;
     }
 
@@ -46,32 +48,18 @@ export default function ResetPasswordPage() {
     }
 
     setIsLoading(true);
-
     try {
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token,
-          email,
-          newPassword: password,
-        }),
+      await resetPasswordApi({
+        ...(token ? { token } : { code: otpCode.replace(/\D/g, "").slice(0, 6) }),
+        email: email.trim(),
+        newPassword: password,
       });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Gagal mengatur ulang kata sandi.");
-        setIsLoading(false);
-        return;
-      }
-
       setIsSuccess(true);
       setTimeout(() => {
         navigate("/login?reset=success");
       }, 2000);
-    } catch {
-      setError("Terjadi kesalahan jaringan. Silakan periksa koneksi Anda.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengatur ulang kata sandi.");
       setIsLoading(false);
     }
   };
@@ -88,7 +76,7 @@ export default function ResetPasswordPage() {
             Tapak<span className="text-[#3D77EE]">.</span>
           </span>
           <span className="ml-2 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase text-[#3D77EE] bg-blue-50 border border-blue-100 rounded-md">
-            Reset Password
+            Atur Ulang Sandi
           </span>
         </Link>
         <Link
@@ -134,6 +122,39 @@ export default function ResetPasswordPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            {(!token || !initialEmail) && (
+              <div>
+                <label className="block text-xs font-bold text-[#111827] mb-1.5">
+                  Alamat Email Akun
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@domain.com"
+                  required
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-[#E2E8F0] rounded-[10px] text-xs sm:text-sm font-medium text-[#111827] focus:outline-none focus:bg-white focus:border-[#3D77EE]"
+                />
+              </div>
+            )}
+            {!token && (
+              <div>
+                <label className="block text-xs font-bold text-[#111827] mb-1.5">
+                  Kode OTP 6 Digit dari Email
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="000000"
+                  required
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-[#E2E8F0] rounded-[10px] text-sm font-mono font-bold tracking-widest text-[#111827] focus:outline-none focus:bg-white focus:border-[#3D77EE]"
+                />
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-bold text-[#111827] mb-1.5">
                 Kata Sandi Baru
@@ -162,6 +183,7 @@ export default function ResetPasswordPage() {
                   )}
                 </button>
               </div>
+              <PasswordStrengthMeter password={password} email={email} />
             </div>
 
             <div>
@@ -202,7 +224,7 @@ export default function ResetPasswordPage() {
               {isLoading ? (
                 <div className="flex items-center gap-2">
                   <div className="w-4 h-4 rounded-full border-[1.5px] border-white/30 border-t-white animate-spin" />
-                  <span>Loading . . .</span>
+                  <span>Memproses...</span>
                 </div>
               ) : (
                 <>

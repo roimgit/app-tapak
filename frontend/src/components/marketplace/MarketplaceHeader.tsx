@@ -22,7 +22,6 @@ interface MarketplaceHeaderProps {
   query: string;
   transactionType: string;
   selectedType: string;
-  categoryCounts: Record<string, number>;
   onQueryChange: (value: string) => void;
   onTransactionTypeChange: (value: string) => void;
   onCategoryChange: (value: string) => void;
@@ -32,7 +31,6 @@ export default function MarketplaceHeader({
   query,
   transactionType,
   selectedType,
-  categoryCounts,
   onQueryChange,
   onTransactionTypeChange,
   onCategoryChange,
@@ -40,18 +38,10 @@ export default function MarketplaceHeader({
   return (
     <section className="bg-white border-b border-[#E2E8F0]">
       <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-1">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-[#3D77EE] border border-blue-100">
-              Marketplace Tapak.
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight">
-              Katalog Properti Terkurasi
-            </h1>
-            <p className="text-sm text-[#687280]">
-              Filter unit properti terverifikasi, lalu klik tombol Explore untuk meninjau lokasi langsung di peta interaktif.
-            </p>
-          </div>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight">
+            Katalog Properti Terkurasi
+          </h1>
           <Link
             to="/explore"
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] text-xs font-bold text-[#3D77EE] bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors shrink-0 self-start md:self-auto"
@@ -105,26 +95,18 @@ export default function MarketplaceHeader({
           </button>
           {PROPERTY_CATEGORIES.map((cat) => {
             const active = selectedType === cat;
-            const count = categoryCounts[cat] ?? 0;
             return (
               <button
                 key={cat}
                 type="button"
                 onClick={() => onCategoryChange(active ? "" : cat)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-semibold border whitespace-nowrap transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[10px] text-xs font-semibold border whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? "bg-[#3D77EE] text-white border-[#3D77EE]"
                     : "bg-white text-[#687280] border-[#E2E8F0] hover:border-[#3D77EE] hover:text-[#111827]"
                 }`}
               >
-                <span>{cat}</span>
-                <span
-                  className={`text-[11px] font-bold px-1.5 py-0.5 rounded-[6px] ${
-                    active ? "bg-white/20 text-white" : "bg-[#F3F6FB] text-[#687280]"
-                  }`}
-                >
-                  {count}
-                </span>
+                {cat}
               </button>
             );
           })}

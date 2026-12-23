@@ -56,6 +56,7 @@ export interface OwnerProfileData {
   phone: string;
   role: string;
   isVerified: boolean;
+  preferredLanguage: "ID" | "KOR" | "ENG" | null;
   authProvider: string;
   hasPassword: boolean;
   hasKakao: boolean;
@@ -203,6 +204,7 @@ export async function fetchOwnerProfile(): Promise<OwnerProfileData> {
 export async function updateOwnerProfile(payload: {
   name: string;
   phone: string;
+  preferredLanguage?: "ID" | "KOR" | "ENG" | null;
 }): Promise<OwnerProfileData> {
   const res = await fetch("/api/owner/profile", {
     method: "PATCH",

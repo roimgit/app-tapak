@@ -1,7 +1,7 @@
 import { prisma } from "../../config/prisma";
 import { DEFAULT_SITE_SETTINGS } from "../../config/defaults";
 import { hashPassword } from "../auth/auth.service";
-import { mapDatabaseRecordToListingItem } from "../listings/listings.service";
+import { invalidateListingsCache, mapDatabaseRecordToListingItem } from "../listings/listings.service";
 
 const SELECTIVE_USER_FIELDS = {
   id: true,
@@ -14,16 +14,33 @@ const SELECTIVE_USER_FIELDS = {
   updated_at: true,
 } as const;
 
+const VALID_DEFAULT_LANGUAGES = new Set(["ID", "KOR", "ENG"]);
+
 export async function getSiteSettingsService() {
   const row = await prisma.siteSetting.findUnique({ where: { id: "default" } });
   const stored =
     row?.data && typeof row.data === "object" && !Array.isArray(row.data)
       ? (row.data as Record<string, unknown>)
       : {};
-  return { ...DEFAULT_SITE_SETTINGS, ...stored };
+  const merged = { ...DEFAULT_SITE_SETTINGS, ...stored };
+  return {
+    ...merged,
+    defaultLanguage:
+      typeof merged.defaultLanguage === "string" && VALID_DEFAULT_LANGUAGES.has(merged.defaultLanguage)
+        ? merged.defaultLanguage
+        : DEFAULT_SITE_SETTINGS.defaultLanguage,
+  };
 }
 
 export async function updateSiteSettingsService(partial: Record<string, unknown>) {
+  if (partial.defaultLanguage !== undefined) {
+    if (typeof partial.defaultLanguage !== "string" || !VALID_DEFAULT_LANGUAGES.has(partial.defaultLanguage)) {
+      throw Object.assign(
+        new Error("Bahasa default harus salah satu dari ID, KOR, atau ENG."),
+        { status: 400 }
+      );
+    }
+  }
   const current = await getSiteSettingsService();
   const merged = { ...current, ...partial };
   await prisma.siteSetting.upsert({
@@ -219,6 +236,7 @@ export async function moderateListingService(input: {
           : {}),
       },
     });
+    invalidateListingsCache();
     return mapDatabaseRecordToListingItem(updated, false);
   }
 
@@ -230,5 +248,6 @@ export async function moderateListingService(input: {
       ? { specs, rejection_reason: reason }
       : { approval_status: "REJECTED", is_available: false, rejection_reason: reason, specs },
   });
+  invalidateListingsCache();
   return mapDatabaseRecordToListingItem(updated, false);
 }

@@ -16,6 +16,7 @@ import {
   Clock,
 } from "lucide-react";
 import PropertyReviewQrModal from "./PropertyReviewQrModal";
+import { invalidateListingsClientCache } from "@/lib/api";
 
 export interface PropertyData {
   id: string;
@@ -279,12 +280,15 @@ export default function PropertyCardRow({
                   setIsEnabled(nextVal);
                   onToggleStatus?.(property.id, nextVal);
                   try {
-                    await fetch(`/api/listings/${property.id}`, {
+                    const res = await fetch(`/api/listings/${property.id}`, {
                       method: "PATCH",
                       headers: { "Content-Type": "application/json" },
                       credentials: "include",
                       body: JSON.stringify({ is_available: nextVal }),
                     });
+                    if (res.ok) {
+                      invalidateListingsClientCache();
+                    }
                   } catch (err) {
                     console.error("Gagal mengubah status listing:", err);
                   }

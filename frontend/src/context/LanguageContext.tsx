@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { useSiteSettings } from "@/context/SiteSettingsContext";
 import {
   GoogleTranslateTimers,
   clearGoogleTranslateTimers,
@@ -332,7 +334,7 @@ const TRANSLATIONS: Translations = {
 
   // Footer
   "footer.desc": {
-    ID: "Platform ekosistem properti terkurasi pertama di Indonesia dengan standar verifikasi legalitas berlapis dan transparansi biaya menyeluruh. Bebas biaya siluman, bebas sengketa.",
+    ID: "Platform properti terkurasi pertama di Indonesia dengan standar verifikasi legalitas berlapis dan transparansi biaya menyeluruh. Bebas biaya siluman, bebas sengketa.",
     KOR: "다층 법적 검증과 비용 투명성을 갖춘 인도네시아 최초의 큐레이션 부동산 플랫폼. 숨겨진 비용 없이 안전하게 계약하세요.",
     ENG: "Indonesia's premier verified property platform with rigorous legal verification and complete cost transparency. Zero hidden fees, zero disputes.",
   },
@@ -481,8 +483,8 @@ const LanguageContext = createContext<LanguageContextType>({
   t: (key: string, fallback?: string) => fallback || key,
 });
 
-function readSavedLanguage(): Language {
-  if (typeof window === "undefined") return "ID";
+function readSavedLanguage(): Language | null {
+  if (typeof window === "undefined") return null;
   try {
     const saved = localStorage.getItem("tapak_language");
     if (saved === "ID" || saved === "KOR" || saved === "ENG") {
@@ -498,11 +500,15 @@ function readSavedLanguage(): Language {
   if (hasActiveGoogleTranslateCookie()) {
     setGoogleTranslateCookie("ID");
   }
-  return "ID";
+  return null;
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(readSavedLanguage);
+  const { user, authLoginSeq } = useAuth();
+  const { settings, isLoading: settingsLoading } = useSiteSettings();
+  const [explicitLanguage, setExplicitLanguage] = useState<Language | null>(readSavedLanguage);
+  const language: Language = explicitLanguage ?? settings.defaultLanguage ?? "ID";
+  const lastLoginSeqRef = useRef(0);
   const timersRef = useRef<GoogleTranslateTimers>({
     pollInterval: null,
     resetFallback: null,
@@ -517,7 +523,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, [language]);
 
   const setLanguage = useCallback((lang: Language) => {
-    setLanguageState(lang);
+    setExplicitLanguage(lang);
     try {
       localStorage.setItem("tapak_language", lang);
     } catch {
@@ -525,10 +531,19 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    if (settingsLoading || authLoginSeq <= lastLoginSeqRef.current) return;
+    lastLoginSeqRef.current = authLoginSeq;
+    const target = user?.preferredLanguage || settings.defaultLanguage || "ID";
+    setLanguage(target);
+  }, [authLoginSeq, user?.preferredLanguage, settings.defaultLanguage, settingsLoading, setLanguage]);
+
   const t = useCallback(
     (key: string, fallback?: string): string => {
       const entry = TRANSLATIONS[key];
-      return entry?.[language] || fallback || key;
+      const value = entry?.[language];
+      if (typeof value === "string") return value;
+      return fallback ?? key;
     },
     [language]
   );

@@ -4,6 +4,8 @@ import ProfileSummaryCard from "@/components/owner/profile/ProfileSummaryCard";
 import ProfileInfoForm from "@/components/owner/profile/ProfileInfoForm";
 import ProfilePasswordForm from "@/components/owner/profile/ProfilePasswordForm";
 import { useAuth } from "@/context/AuthContext";
+import { Language, useLanguage } from "@/context/LanguageContext";
+import { useSiteSettings } from "@/context/SiteSettingsContext";
 import {
   fetchOwnerProfile,
   OwnerProfileData,
@@ -13,6 +15,8 @@ import {
 
 export default function OwnerProfilePage() {
   const { updateUser } = useAuth();
+  const { setLanguage } = useLanguage();
+  const { settings } = useSiteSettings();
   const [profile, setProfile] = useState<OwnerProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -36,10 +40,19 @@ export default function OwnerProfilePage() {
     };
   }, []);
 
-  const handleSaveProfile = async (payload: { name: string; phone: string }) => {
+  const handleSaveProfile = async (payload: {
+    name: string;
+    phone: string;
+    preferredLanguage: Language | null;
+  }) => {
     const updated = await updateOwnerProfile(payload);
     setProfile(updated);
-    updateUser({ name: updated.name, phone: updated.phone || null });
+    updateUser({
+      name: updated.name,
+      phone: updated.phone || null,
+      preferredLanguage: updated.preferredLanguage,
+    });
+    setLanguage(updated.preferredLanguage || settings.defaultLanguage || "ID");
   };
 
   const handleUpdatePassword = async (payload: {
@@ -82,6 +95,8 @@ export default function OwnerProfilePage() {
             />
             <ProfilePasswordForm
               hasPassword={profile.hasPassword}
+              email={profile.email}
+              name={profile.name}
               onUpdatePassword={handleUpdatePassword}
             />
           </div>

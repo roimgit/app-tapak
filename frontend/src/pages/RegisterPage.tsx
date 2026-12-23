@@ -14,6 +14,13 @@ import {
   ExternalLink,
 } from "lucide-react";
 import LanguageToggle from "@/components/layout/LanguageToggle";
+import VerifyOtpBox from "@/components/auth/VerifyOtpBox";
+import PasswordStrengthMeter from "@/components/auth/PasswordStrengthMeter";
+import {
+  evaluatePasswordStrength,
+  validateEmailAddress,
+  validateIndonesianPhone,
+} from "@/lib/auth-validation";
 
 export default function RegisterPage() {
   const [searchParams] = useSearchParams();
@@ -24,12 +31,22 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [preferredLanguage, setPreferredLanguage] = useState<"" | "ID" | "KOR" | "ENG">("");
   const [agreeTerms, setAgreeTerms] = useState(true);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const emailCheck = validateEmailAddress(email);
+  const phoneCheck = validateIndonesianPhone(phone);
+  const passwordCheck = evaluatePasswordStrength(password, { email, name });
+  const showEmailError = (emailTouched || submitted) && email.trim().length > 0 && !emailCheck.valid;
+  const showPhoneError = (phoneTouched || submitted) && phone.trim().length > 0 && !phoneCheck.valid;
 
   // Success State
   const [registeredSuccess, setRegisteredSuccess] = useState(false);
@@ -40,6 +57,7 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitted(true);
     setErrorMessage(null);
 
     if (!name.trim()) {
@@ -47,18 +65,18 @@ export default function RegisterPage() {
       return;
     }
 
-    if (!email.trim() || !email.includes("@")) {
-      setErrorMessage("Format email tidak valid.");
+    if (!emailCheck.valid) {
+      setErrorMessage(emailCheck.error || "Format alamat email tidak valid.");
       return;
     }
 
-    if (!phone.trim() || phone.length < 9) {
-      setErrorMessage("Nomor WhatsApp/HP minimal 9 digit.");
+    if (!phoneCheck.valid) {
+      setErrorMessage(phoneCheck.error || "Format nomor WhatsApp / HP tidak valid.");
       return;
     }
 
-    if (password.length < 8) {
-      setErrorMessage("Kata sandi minimal 8 karakter.");
+    if (!passwordCheck.isValid) {
+      setErrorMessage(passwordCheck.errors[0] || "Kata sandi belum memenuhi syarat keamanan.");
       return;
     }
 
@@ -80,9 +98,10 @@ export default function RegisterPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
+          email: emailCheck.normalized,
+          phone: phoneCheck.normalized,
           password,
+          preferredLanguage: preferredLanguage || null,
         }),
       });
 
@@ -95,7 +114,7 @@ export default function RegisterPage() {
       }
 
       setRegisteredEmail(data.email || email);
-      setDeliveredViaResend(data.deliveredViaResend !== false);
+      setDeliveredViaResend(Boolean(data.deliveredViaResend));
       if (data.verificationLink) {
         setDevVerificationLink(data.verificationLink);
       }
@@ -177,11 +196,13 @@ export default function RegisterPage() {
             <div className="p-3.5 rounded-[12px] bg-slate-50 border border-slate-200 text-left text-xs text-[#4B5563] space-y-1.5">
               <p className="font-semibold text-[#111827]">Langkah Selanjutnya:</p>
               <ol className="list-decimal list-inside space-y-1 text-[11px]">
-                <li>{deliveredViaResend ? "Buka aplikasi email Anda (Gmail/Outlook/Yahoo)." : "Gunakan tautan aktivasi cepat pengujian di bawah."}</li>
-                <li>{deliveredViaResend ? "Klik tombol 'Verifikasi Email Saya' di dalam email." : "Klik link aktivasi di bawah untuk mengaktifkan status akun."}</li>
+                <li>{deliveredViaResend ? "Buka kotak masuk email Anda (Gmail/Outlook/Yahoo)." : "Gunakan kode atau tautan aktivasi di bawah."}</li>
+                <li>{deliveredViaResend ? "Salin kode 6 digit dari email lalu masukkan di kolom verifikasi di bawah." : "Masukkan kode 6 digit atau klik link aktivasi di bawah."}</li>
                 <li>Setelah terverifikasi, Anda dapat langsung masuk dan mengelola properti.</li>
               </ol>
             </div>
+
+            <VerifyOtpBox email={registeredEmail} redirectOnVerify />
 
             {sandboxNotice && (
               <p className="text-[11px] text-amber-700 bg-amber-50 p-2.5 rounded-[10px] border border-amber-200 text-left">
@@ -265,11 +286,19 @@ export default function RegisterPage() {
                     autoComplete="off"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onBlur={() => setEmailTouched(true)}
                     placeholder="nama@domain.com"
                     required
-                    className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-[#E2E8F0] rounded-[10px] text-xs sm:text-sm font-medium text-[#111827] focus:outline-none focus:bg-white focus:border-[#3D77EE] focus:ring-1 focus:ring-[#3D77EE] transition-all"
+                    className={`w-full pl-10 pr-4 py-2 bg-slate-50 border rounded-[10px] text-xs sm:text-sm font-medium text-[#111827] focus:outline-none focus:bg-white focus:ring-1 transition-all ${
+                      showEmailError
+                        ? "border-red-400 focus:border-red-500 focus:ring-red-500"
+                        : "border-[#E2E8F0] focus:border-[#3D77EE] focus:ring-[#3D77EE]"
+                    }`}
                   />
                 </div>
+                {showEmailError && emailCheck.error && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">{emailCheck.error}</p>
+                )}
               </div>
 
               <div>
@@ -284,11 +313,19 @@ export default function RegisterPage() {
                     autoComplete="off"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Contoh: 081234567890"
+                    onBlur={() => setPhoneTouched(true)}
+                    placeholder="Contoh: 081277889900"
                     required
-                    className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-[#E2E8F0] rounded-[10px] text-xs sm:text-sm font-medium text-[#111827] focus:outline-none focus:bg-white focus:border-[#3D77EE] focus:ring-1 focus:ring-[#3D77EE] transition-all"
+                    className={`w-full pl-10 pr-4 py-2 bg-slate-50 border rounded-[10px] text-xs sm:text-sm font-medium text-[#111827] focus:outline-none focus:bg-white focus:ring-1 transition-all ${
+                      showPhoneError
+                        ? "border-red-400 focus:border-red-500 focus:ring-red-500"
+                        : "border-[#E2E8F0] focus:border-[#3D77EE] focus:ring-[#3D77EE]"
+                    }`}
                   />
                 </div>
+                {showPhoneError && phoneCheck.error && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">{phoneCheck.error}</p>
+                )}
               </div>
 
               <div>
@@ -320,6 +357,7 @@ export default function RegisterPage() {
                     )}
                   </button>
                 </div>
+                <PasswordStrengthMeter password={password} email={email} name={name} />
               </div>
 
               <div>
@@ -353,6 +391,22 @@ export default function RegisterPage() {
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-[#111827] mb-1">
+                  Bahasa Default Akun
+                </label>
+                <select
+                  value={preferredLanguage}
+                  onChange={(e) => setPreferredLanguage(e.target.value as "" | "ID" | "KOR" | "ENG")}
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-[#E2E8F0] rounded-[10px] text-xs sm:text-sm font-medium text-[#111827] focus:outline-none focus:bg-white focus:border-[#3D77EE] focus:ring-1 focus:ring-[#3D77EE] transition-all"
+                >
+                  <option value="">Ikuti Default Platform</option>
+                  <option value="ID">Indonesia (ID)</option>
+                  <option value="KOR">한국어 (KOR)</option>
+                  <option value="ENG">English (ENG)</option>
+                </select>
+              </div>
+
               <div className="flex items-start pt-1">
                 <input
                   id="agree-terms"
@@ -379,7 +433,7 @@ export default function RegisterPage() {
                 {isLoading ? (
                   <div className="flex items-center gap-2">
                     <div className="w-4 h-4 rounded-full border-[1.5px] border-white/30 border-t-white animate-spin" />
-                    <span>Loading . . .</span>
+                    <span>Memproses...</span>
                   </div>
                 ) : (
                   <>

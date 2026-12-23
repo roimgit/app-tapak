@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import TapakImage from "@/components/ui/TapakImage";
 import { formatRupiah } from "@/lib/utils";
+import { invalidateListingsClientCache } from "@/lib/api";
 import { ListingItem } from "@/lib/types";
 
 interface ModerationCounts {
@@ -97,6 +98,7 @@ export default function ListingModerationClient() {
       });
       const data = await res.json();
       if (data.success) {
+        invalidateListingsClientCache();
         showToast("success", `Listing "${listing.title}" disetujui & langsung tayang di publik.`);
         fetchModerationListings();
       } else {
@@ -131,6 +133,7 @@ export default function ListingModerationClient() {
       });
       const data = await res.json();
       if (data.success) {
+        invalidateListingsClientCache();
         showToast("success", `Listing "${selectedListing.title}" ditolak.`);
         setRejectModalOpen(false);
         setSelectedListing(null);

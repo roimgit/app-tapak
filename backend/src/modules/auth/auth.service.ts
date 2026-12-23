@@ -1,6 +1,23 @@
 import crypto from "crypto";
 import { prisma } from "../../config/prisma";
 import { SessionUser } from "./auth.session";
+import {
+  evaluatePasswordStrength,
+  normalizePreferredLanguage,
+  toPreferredLanguage,
+  validateEmailAddress,
+  validateIndonesianPhone,
+} from "./auth.validation";
+import {
+  checkAndRecordOtpSendLimit,
+  computePasswordFingerprint,
+  issueEmailOtp,
+  issueEmailVerificationToken,
+  issuePasswordResetToken,
+  verifyEmailOtp,
+  verifyEmailVerificationToken,
+  verifyPasswordResetToken,
+} from "./auth.tokens";
 
 const SCRYPT_KEYLEN = 64;
 
@@ -43,6 +60,7 @@ export interface AuthServiceResult {
   success: boolean;
   status?: number;
   error?: string;
+  needsVerification?: boolean;
   user?: SessionUser;
 }
 
@@ -70,6 +88,7 @@ export async function loginUserService(
 
     let adminId = "admin_primary";
     let adminName = "Super Admin";
+    let adminPreferredLanguage = toPreferredLanguage(undefined);
     try {
       const dbAdmin = await prisma.user.upsert({
         where: { email: adminEmail },
@@ -84,6 +103,7 @@ export async function loginUserService(
       });
       adminId = dbAdmin.id;
       adminName = dbAdmin.name || "Super Admin";
+      adminPreferredLanguage = toPreferredLanguage(dbAdmin.preferred_language);
     } catch {
       // Tetap izinkan login admin berbasis env jika tabel DB belum ter-push
     }
@@ -97,6 +117,7 @@ export async function loginUserService(
         role: "SUPER_ADMIN",
         type: "admin",
         verified: true,
+        preferredLanguage: adminPreferredLanguage,
       },
     };
   }
@@ -143,6 +164,15 @@ export async function loginUserService(
     });
   }
 
+  if (!dbUser.is_verified) {
+    return {
+      success: false,
+      status: 403,
+      needsVerification: true,
+      error: "Email Anda belum diverifikasi. Silakan cek kotak masuk email atau kirim ulang tautan verifikasi.",
+    };
+  }
+
   return {
     success: true,
     user: {
@@ -153,6 +183,7 @@ export async function loginUserService(
       phone: dbUser.phone || null,
       type: "email",
       verified: dbUser.is_verified,
+      preferredLanguage: toPreferredLanguage(dbUser.preferred_language),
     },
   };
 }
@@ -161,14 +192,34 @@ export async function registerUserService(
   email: string,
   password: string,
   name?: string,
-  phone?: string
+  phone?: string,
+  preferredLanguageRaw?: unknown
 ): Promise<AuthServiceResult> {
-  const cleanEmail = email.trim().toLowerCase();
-  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    return { success: false, status: 400, error: "Format alamat email tidak valid." };
+  const emailCheck = validateEmailAddress(email);
+  if (!emailCheck.valid) {
+    return { success: false, status: 400, error: emailCheck.error || "Format alamat email tidak valid." };
   }
-  if (!password || password.length < 8) {
-    return { success: false, status: 400, error: "Kata sandi minimal 8 karakter." };
+  const cleanEmail = emailCheck.normalized;
+
+  const langCheck = normalizePreferredLanguage(preferredLanguageRaw);
+  if (!langCheck.ok) {
+    return { success: false, status: 400, error: langCheck.error };
+  }
+
+  const cleanName = typeof name === "string" ? name.trim() : "";
+  const phoneCheck = validateIndonesianPhone(typeof phone === "string" ? phone : "");
+  if (!phoneCheck.valid) {
+    return { success: false, status: 400, error: phoneCheck.error || "Nomor WhatsApp / HP tidak valid." };
+  }
+  const cleanPhone = phoneCheck.normalized;
+
+  const pwCheck = evaluatePasswordStrength(password, { email: cleanEmail, name: cleanName });
+  if (!pwCheck.isValid) {
+    return {
+      success: false,
+      status: 400,
+      error: pwCheck.errors[0] || "Kata sandi belum memenuhi syarat keamanan.",
+    };
   }
 
   const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
@@ -179,11 +230,12 @@ export async function registerUserService(
   const created = await prisma.user.create({
     data: {
       email: cleanEmail,
-      name: name?.trim() || cleanEmail.split("@")[0],
-      phone: phone?.trim() || null,
+      name: cleanName || cleanEmail.split("@")[0],
+      phone: cleanPhone || null,
       password_hash: hashPassword(password),
       role: "USER",
       is_verified: false,
+      preferred_language: langCheck.value,
     },
   });
 
@@ -197,6 +249,7 @@ export async function registerUserService(
       phone: created.phone || null,
       type: "email",
       verified: created.is_verified,
+      preferredLanguage: toPreferredLanguage(created.preferred_language),
     },
   };
 }
@@ -205,6 +258,250 @@ export async function getUserByEmailService(email: string) {
   const cleanEmail = email.trim().toLowerCase();
   return prisma.user.findUnique({
     where: { email: cleanEmail },
-    select: { id: true, email: true, name: true, phone: true, role: true, is_verified: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      phone: true,
+      role: true,
+      is_verified: true,
+      preferred_language: true,
+    },
   });
+}
+
+export async function verifyEmailByTokenService(
+  token: string
+): Promise<{ ok: true; email: string } | { ok: false; reason: "invalid_token" | "token_expired" }> {
+  const verified = verifyEmailVerificationToken(token);
+  if (!verified.ok) return verified;
+
+  const dbUser = await prisma.user.findUnique({
+    where: { email: verified.email },
+    select: { id: true, email: true, is_verified: true },
+  });
+  if (!dbUser) return { ok: false, reason: "invalid_token" };
+
+  if (!dbUser.is_verified) {
+    await prisma.user.update({
+      where: { id: dbUser.id },
+      data: { is_verified: true },
+    });
+  }
+  return { ok: true, email: dbUser.email };
+}
+
+export async function createEmailVerificationForUserService(email: string): Promise<
+  | { success: true; email: string; name: string; token: string; otpCode: string }
+  | { success: false; status: number; error: string }
+> {
+  const cleanEmail = email.trim().toLowerCase();
+  const limitCheck = checkAndRecordOtpSendLimit("verify_email", cleanEmail);
+  if (!limitCheck.ok) {
+    return { success: false, status: 429, error: limitCheck.error };
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { email: cleanEmail },
+    select: { id: true, email: true, name: true, is_verified: true },
+  });
+  if (!dbUser) {
+    return { success: false, status: 404, error: "Alamat email tersebut belum terdaftar." };
+  }
+  if (dbUser.is_verified) {
+    return { success: false, status: 400, error: "Akun email ini sudah terverifikasi. Silakan langsung masuk." };
+  }
+  return {
+    success: true,
+    email: dbUser.email,
+    name: dbUser.name || dbUser.email.split("@")[0],
+    token: issueEmailVerificationToken({ id: dbUser.id, email: dbUser.email }),
+    otpCode: issueEmailOtp("verify_email", { id: dbUser.id, email: dbUser.email }),
+  };
+}
+
+export async function verifyEmailOtpService(
+  email: string,
+  code: string
+): Promise<{ success: true; email: string } | { success: false; status: number; error: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, status: 400, error: "Format alamat email tidak valid." };
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { email: cleanEmail },
+    select: { id: true, email: true, is_verified: true },
+  });
+  if (!dbUser) {
+    return { success: false, status: 404, error: "Alamat email tersebut belum terdaftar." };
+  }
+  if (dbUser.is_verified) {
+    return {
+      success: false,
+      status: 400,
+      error: "Akun email ini sudah terverifikasi. Silakan langsung masuk.",
+    };
+  }
+
+  const check = verifyEmailOtp("verify_email", dbUser, code);
+  if (!check.ok) {
+    return { success: false, status: check.rateLimited ? 429 : 400, error: check.error };
+  }
+
+  await prisma.user.update({
+    where: { id: dbUser.id },
+    data: { is_verified: true },
+  });
+  return { success: true, email: dbUser.email };
+}
+
+export async function requestPasswordResetService(email: string): Promise<
+  | { success: true; email: string; name: string; token: string; otpCode: string }
+  | { success: false; status: number; notRegistered?: boolean; error: string }
+> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, status: 400, error: "Format alamat email tidak valid." };
+  }
+
+  const limitCheck = checkAndRecordOtpSendLimit("reset_password", cleanEmail);
+  if (!limitCheck.ok) {
+    return { success: false, status: 429, error: limitCheck.error };
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { email: cleanEmail },
+    select: { id: true, email: true, name: true, password_hash: true },
+  });
+  if (!dbUser) {
+    return {
+      success: false,
+      status: 404,
+      notRegistered: true,
+      error: "Alamat email tersebut belum terdaftar di Tapak.",
+    };
+  }
+
+  const token = issuePasswordResetToken(dbUser);
+  const otpCode = issueEmailOtp("reset_password", dbUser);
+  return {
+    success: true,
+    email: dbUser.email,
+    name: dbUser.name || dbUser.email.split("@")[0],
+    token,
+    otpCode,
+  };
+}
+
+export async function resetPasswordByTokenService(
+  input: { token?: string; code?: string; email: string; newPassword: string }
+): Promise<{ success: true } | { success: false; status: number; error: string }> {
+  const cleanEmail = input.email.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, status: 400, error: "Format alamat email tidak valid." };
+  }
+  const pwCheck = evaluatePasswordStrength(input.newPassword, { email: cleanEmail });
+  if (!pwCheck.isValid) {
+    return {
+      success: false,
+      status: 400,
+      error: pwCheck.errors[0] || "Kata sandi baru belum memenuhi syarat keamanan.",
+    };
+  }
+
+  if (input.code && input.code.trim()) {
+    const cleanCode = input.code.trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      return { success: false, status: 400, error: "Kode verifikasi harus berupa 6 digit angka." };
+    }
+    const dbUser = await prisma.user.findUnique({
+      where: { email: cleanEmail },
+      select: { id: true, email: true, name: true, password_hash: true },
+    });
+    if (!dbUser) {
+      return { success: false, status: 400, error: "Kode 6 digit tidak valid atau sudah kedaluwarsa." };
+    }
+    const otpCheck = verifyEmailOtp("reset_password", dbUser, cleanCode);
+    if (!otpCheck.ok) {
+      return {
+        success: false,
+        status: otpCheck.rateLimited ? 429 : 400,
+        error: otpCheck.error,
+      };
+    }
+
+    const pwWithName = evaluatePasswordStrength(input.newPassword, {
+      email: dbUser.email,
+      name: dbUser.name || undefined,
+    });
+    if (!pwWithName.isValid) {
+      return {
+        success: false,
+        status: 400,
+        error: pwWithName.errors[0] || "Kata sandi baru belum memenuhi syarat keamanan.",
+      };
+    }
+
+    await prisma.user.update({
+      where: { id: dbUser.id },
+      data: {
+        password_hash: hashPassword(input.newPassword),
+        is_verified: true,
+      },
+    });
+    return { success: true };
+  }
+
+  if (input.token && input.token.trim()) {
+    const verified = verifyPasswordResetToken(input.token);
+    if (!verified.ok) {
+      return {
+        success: false,
+        status: 400,
+        error:
+          verified.reason === "token_expired"
+            ? "Masa berlaku tautan reset kata sandi telah habis. Silakan minta tautan baru."
+            : "Tautan reset kata sandi tidak valid.",
+      };
+    }
+    if (verified.email !== cleanEmail) {
+      return { success: false, status: 400, error: "Tautan reset kata sandi tidak sesuai dengan email." };
+    }
+
+    const dbUser = await prisma.user.findUnique({
+      where: { email: cleanEmail },
+      select: { id: true, name: true, password_hash: true },
+    });
+    if (!dbUser || computePasswordFingerprint(dbUser.password_hash) !== verified.pwdSig) {
+      return {
+        success: false,
+        status: 400,
+        error: "Tautan reset kata sandi sudah pernah digunakan atau tidak lagi berlaku.",
+      };
+    }
+
+    const pwWithName = evaluatePasswordStrength(input.newPassword, {
+      email: cleanEmail,
+      name: dbUser.name || undefined,
+    });
+    if (!pwWithName.isValid) {
+      return {
+        success: false,
+        status: 400,
+        error: pwWithName.errors[0] || "Kata sandi baru belum memenuhi syarat keamanan.",
+      };
+    }
+
+    await prisma.user.update({
+      where: { id: dbUser.id },
+      data: {
+        password_hash: hashPassword(input.newPassword),
+        is_verified: true,
+      },
+    });
+    return { success: true };
+  }
+
+  return { success: false, status: 400, error: "Kode OTP 6 digit atau tautan reset wajib diisi." };
 }

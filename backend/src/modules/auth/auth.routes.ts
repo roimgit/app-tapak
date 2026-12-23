@@ -1,9 +1,14 @@
 import { Router } from "express";
 import {
+  forgotPasswordHandler,
   loginHandler,
   registerHandler,
+  resendVerificationHandler,
+  resetPasswordHandler,
   logoutHandler,
   meHandler,
+  verifyCodeHandler,
+  verifyEmailHandler,
   googleAuthHandler,
   googleCallbackHandler,
 } from "./auth.controller";
@@ -13,6 +18,12 @@ const router = Router();
 
 router.post("/login", loginHandler);
 router.post("/register", registerHandler);
+router.get("/verify-email", verifyEmailHandler);
+router.get("/verify", verifyEmailHandler);
+router.post("/verify-code", verifyCodeHandler);
+router.post("/resend-verification", resendVerificationHandler);
+router.post("/forgot-password", forgotPasswordHandler);
+router.post("/reset-password", resetPasswordHandler);
 router.get("/me", meHandler);
 router.post("/logout", logoutHandler);
 

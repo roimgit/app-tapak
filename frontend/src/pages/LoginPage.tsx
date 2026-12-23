@@ -1,4 +1,4 @@
-import { useState, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Lock,
@@ -18,6 +18,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import LanguageToggle from "@/components/layout/LanguageToggle";
 import SocialLoginButtons, { SocialProvider } from "@/components/auth/SocialLoginButtons";
+import VerifyOtpBox from "@/components/auth/VerifyOtpBox";
 
 function LoginFormContent() {
   const navigate = useNavigate();
@@ -32,6 +33,13 @@ function LoginFormContent() {
   const [rememberDevice, setRememberDevice] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState<SocialProvider | null>(null);
+  const socialTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resendState, setResendState] = useState<{
+    loading: boolean;
+    message?: string;
+    devLink?: string;
+  }>({ loading: false });
   // Inisialisasi Pesan dari Parameter URL tanpa efek samping
   const [errorMessage, setErrorMessage] = useState<string | null>(() => {
     const error = searchParams.get("error");
@@ -47,13 +55,14 @@ function LoginFormContent() {
     return `Terjadi kesalahan otorisasi (${error}). Silakan coba lagi.`;
   });
 
-  const [successMessage] = useState<string | null>(() => {
+  const [verifiedNotice, setVerifiedNotice] = useState<string | null>(() => {
     const reset = searchParams.get("reset");
     const verified = searchParams.get("verified");
     if (reset === "success") return "Kata sandi berhasil diperbarui! Silakan masuk dengan kata sandi baru.";
     if (verified === "true") return "Alamat email Anda berhasil diverifikasi! Silakan masuk ke akun Tapak. Anda.";
     return null;
   });
+  const successMessage = verifiedNotice;
 
   // Forgot Password Modal States
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
@@ -68,9 +77,51 @@ function LoginFormContent() {
 
   const redirectUrl = searchParams.get("redirect") || "/owner/dashboard";
 
+  useEffect(() => {
+    const resetOAuthLoading = () => {
+      if (socialTimeoutRef.current) {
+        clearTimeout(socialTimeoutRef.current);
+        socialTimeoutRef.current = null;
+      }
+      setSocialLoading(null);
+    };
+
+    const handlePageShow = () => {
+      resetOAuthLoading();
+      setIsLoading(false);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        resetOAuthLoading();
+      }
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("focus", resetOAuthLoading);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("focus", resetOAuthLoading);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (socialTimeoutRef.current) {
+        clearTimeout(socialTimeoutRef.current);
+        socialTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
   // Alur Login Akun OAuth (Google & KakaoTalk)
   const handleSocialLogin = (provider: SocialProvider) => {
+    if (socialTimeoutRef.current) {
+      clearTimeout(socialTimeoutRef.current);
+    }
     setSocialLoading(provider);
+    socialTimeoutRef.current = setTimeout(() => {
+      setSocialLoading(null);
+      socialTimeoutRef.current = null;
+    }, 10000);
     window.location.href = provider === "kakao" ? "/api/auth/kakao" : "/api/auth/google";
   };
 
@@ -93,6 +144,8 @@ function LoginFormContent() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setUnverifiedEmail(null);
+    setResendState({ loading: false });
     setIsLoading(true);
 
     const cleanEmail = email.trim().toLowerCase();
@@ -122,12 +175,41 @@ function LoginFormContent() {
         return;
       } else {
         setIsLoading(false);
+        if (data.needsVerification || res.status === 403) {
+          setUnverifiedEmail(cleanEmail);
+        }
         setErrorMessage(data.error || "Login gagal. Silakan periksa kembali data Anda.");
         return;
       }
     } catch {
       setIsLoading(false);
       setErrorMessage("Tidak dapat terhubung ke server autentikasi. Silakan coba lagi.");
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!unverifiedEmail) return;
+    setResendState({ loading: true });
+    try {
+      const res = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: unverifiedEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResendState({ loading: false, message: data.error || "Gagal mengirim ulang verifikasi." });
+        return;
+      }
+      setResendState({
+        loading: false,
+        message:
+          data.notice ||
+          `Tautan verifikasi baru telah dikirim ke ${data.email}. Silakan cek kotak masuk Anda.`,
+        devLink: data.verificationLink,
+      });
+    } catch {
+      setResendState({ loading: false, message: "Gagal terhubung ke server." });
     }
   };
 
@@ -160,9 +242,9 @@ function LoginFormContent() {
         return;
       }
 
-      setForgotDeliveredViaResend(data.deliveredViaResend !== false);
+      setForgotDeliveredViaResend(Boolean(data.deliveredViaResend));
       setForgotSuccess(
-        data.deliveredViaResend !== false
+        data.deliveredViaResend
           ? `Tautan reset kata sandi telah dikirim ke ${data.email} melalui email.`
           : `Permintaan reset kata sandi telah diproses untuk ${data.email}.`
       );
@@ -209,11 +291,6 @@ function LoginFormContent() {
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight">
             {t("login.title", "Masuk")}
           </h1>
-          {t("login.subtitle") ? (
-            <p className="text-xs text-[#687280] mt-1.5 leading-relaxed">
-              {t("login.subtitle")}
-            </p>
-          ) : null}
         </div>
 
         {/* Notifikasi khusus saat pengguna diarahkan dari pemilihan paket */}
@@ -237,9 +314,48 @@ function LoginFormContent() {
         )}
 
         {errorMessage && (
-          <div className="mb-4 p-3 rounded-[12px] bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2 animate-in fade-in">
-            <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
+          <div className="mb-4 p-3 rounded-[12px] bg-red-50 border border-red-200 text-xs text-red-700 space-y-2 animate-in fade-in">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+            {unverifiedEmail && (
+              <div className="space-y-2.5 pt-1">
+                <VerifyOtpBox
+                  email={unverifiedEmail}
+                  onVerified={(verifiedEmail) => {
+                    setUnverifiedEmail(null);
+                    setErrorMessage(null);
+                    setEmail(verifiedEmail);
+                    setVerifiedNotice(
+                      `Email ${verifiedEmail} berhasil diverifikasi! Silakan masuk ke akun Anda.`
+                    );
+                  }}
+                />
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    disabled={resendState.loading}
+                    onClick={handleResendVerification}
+                    className="text-[11px] font-bold text-[#3D77EE] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {resendState.loading ? "Mengirim..." : "Kirim ulang kode & email verifikasi"}
+                  </button>
+                  {resendState.message && (
+                    <p className="text-[11px] text-[#374151]">{resendState.message}</p>
+                  )}
+                  {resendState.devLink && (
+                    <a
+                      href={resendState.devLink}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E3A8A] underline"
+                    >
+                      <span>Klik untuk Verifikasi Akun Sekarang</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -354,7 +470,7 @@ function LoginFormContent() {
             {isLoading ? (
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded-full border-[1.5px] border-white/30 border-t-white animate-spin" />
-                <span>Loading . . .</span>
+                <span>Memproses...</span>
               </div>
             ) : (
               <>
@@ -497,6 +613,15 @@ function LoginFormContent() {
                   </div>
                 )}
 
+                <Link
+                  to={`/reset-password?email=${encodeURIComponent(forgotEmail)}`}
+                  onClick={() => setForgotModalOpen(false)}
+                  className="w-full py-2.5 bg-[#3D77EE] hover:bg-[#2B55AB] text-white font-bold text-xs rounded-[10px] transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <span>Masukkan Kode 6 Digit &amp; Buat Sandi Baru</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+
                 <button
                   type="button"
                   onClick={() => setForgotModalOpen(false)}
@@ -540,7 +665,7 @@ function LoginFormContent() {
                     {isForgotLoading ? (
                       <div className="flex items-center gap-2">
                         <div className="w-3.5 h-3.5 rounded-full border-[1.5px] border-white/30 border-t-white animate-spin" />
-                        <span>Loading . . .</span>
+                        <span>Memproses...</span>
                       </div>
                     ) : (
                       <>

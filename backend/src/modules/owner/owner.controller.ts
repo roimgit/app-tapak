@@ -162,7 +162,7 @@ export async function updateOwnerProfileHandler(
       res.status(401).json({ success: false, error: "Autentikasi diperlukan." });
       return;
     }
-    const { name, phone } = req.body ?? {};
+    const { name, phone, preferredLanguage } = req.body ?? {};
     if (typeof name !== "string" || !name.trim()) {
       res.status(400).json({ success: false, error: "Nama lengkap wajib diisi." });
       return;
@@ -170,6 +170,7 @@ export async function updateOwnerProfileHandler(
     const result = await updateOwnerProfileService(req.authUser, {
       name,
       phone: typeof phone === "string" ? phone : "",
+      ...(preferredLanguage !== undefined ? { preferredLanguage } : {}),
     });
     setSessionCookie(res, result.sessionUser);
     res.json({ success: true, data: result.profile });

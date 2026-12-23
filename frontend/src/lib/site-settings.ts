@@ -49,6 +49,7 @@ export interface SideBannersSettings {
 }
 
 export interface SiteSettings {
+  defaultLanguage: "ID" | "KOR" | "ENG";
   branding: {
     logoType: "text" | "image";
     logoText: string;
@@ -82,6 +83,7 @@ export interface SiteSettings {
 }
 
 export const EMPTY_SITE_SETTINGS: SiteSettings = {
+  defaultLanguage: "ID",
   branding: {
     logoType: "text",
     logoText: "Tapak",

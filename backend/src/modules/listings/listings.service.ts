@@ -4,6 +4,43 @@ import { AmenityCategory, LeadType, Prisma, TransactionType, VerificationTier } 
 import { SessionUser, isAdminRole } from "../auth/auth.session";
 
 const MAX_LISTING_LIMIT = 50;
+const LISTINGS_CACHE_TTL_MS = 30_000;
+const MAX_CACHE_ENTRIES = 100;
+
+interface CacheEntry<T> {
+  expiresAt: number;
+  data: T;
+}
+
+const listingsCache = new Map<string, CacheEntry<ListingItem[]>>();
+const inflightListings = new Map<string, Promise<ListingItem[]>>();
+let categoryCountsCache: CacheEntry<Record<string, number>> | null = null;
+
+export function invalidateListingsCache(): void {
+  listingsCache.clear();
+  categoryCountsCache = null;
+}
+
+function buildListingsCacheKey(filters?: ListingFilters, bounds?: BoundsFilter): string {
+  return JSON.stringify({
+    q: filters?.query || "",
+    t: filters?.property_type || "",
+    c: filters?.city || "",
+    tx: filters?.transaction_type || "",
+    vr: filters?.verification_tier || "",
+    bd: filters?.bedrooms ?? null,
+    min: filters?.min_price ?? null,
+    max: filters?.max_price ?? null,
+    b: bounds
+      ? [
+          bounds.minLat.toFixed(4),
+          bounds.minLng.toFixed(4),
+          bounds.maxLat.toFixed(4),
+          bounds.maxLng.toFixed(4),
+        ]
+      : null,
+  });
+}
 
 const ALL_PROPERTY_CATEGORIES = [
   "Apartemen",
@@ -139,7 +176,7 @@ function buildSpatialWhereConditions(
   return conditions;
 }
 
-export async function getListingsService(
+async function queryListingsFromDb(
   filters?: ListingFilters,
   bounds?: BoundsFilter
 ): Promise<ListingItem[]> {
@@ -193,6 +230,38 @@ export async function getListingsService(
   });
 
   return dbListings.map((row) => mapDatabaseRecordToListingItem(row, true));
+}
+
+export async function getListingsService(
+  filters?: ListingFilters,
+  bounds?: BoundsFilter
+): Promise<ListingItem[]> {
+  const key = buildListingsCacheKey(filters, bounds);
+  const cached = listingsCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+
+  const inflight = inflightListings.get(key);
+  if (inflight) {
+    return inflight;
+  }
+
+  const promise = queryListingsFromDb(filters, bounds)
+    .then((items) => {
+      if (listingsCache.size >= MAX_CACHE_ENTRIES) {
+        const firstKey = listingsCache.keys().next().value;
+        if (firstKey !== undefined) listingsCache.delete(firstKey);
+      }
+      listingsCache.set(key, { data: items, expiresAt: Date.now() + LISTINGS_CACHE_TTL_MS });
+      return items;
+    })
+    .finally(() => {
+      inflightListings.delete(key);
+    });
+
+  inflightListings.set(key, promise);
+  return promise;
 }
 
 export async function getListingBySlugService(slugOrId: string): Promise<ListingItem | null> {
@@ -300,6 +369,7 @@ export async function createListingService(data: any): Promise<ListingItem> {
       await tx.nearbyAmenity.createMany({ data: amenitiesData });
     }
 
+    invalidateListingsCache();
     return mapDatabaseRecordToListingItem(created, false);
   });
 }
@@ -358,6 +428,7 @@ export async function updateListingService(
       },
       select: SELECTIVE_LISTING_DETAIL_FIELDS,
     });
+    invalidateListingsCache();
     return { listing: mapDatabaseRecordToListingItem(updated, false), staged: true };
   }
 
@@ -412,6 +483,7 @@ export async function updateListingService(
     return row;
   });
 
+  invalidateListingsCache();
   return { listing: mapDatabaseRecordToListingItem(updated, false), staged: false };
 }
 
@@ -438,6 +510,7 @@ export async function toggleListingAvailabilityService(
     data: { is_available: isAvailable },
     select: SELECTIVE_LISTING_CARD_FIELDS,
   });
+  invalidateListingsCache();
   return mapDatabaseRecordToListingItem(updated, true);
 }
 
@@ -455,6 +528,7 @@ export async function deleteListingService(id: string, authUser: SessionUser): P
     });
   }
   await prisma.listing.delete({ where: { id } });
+  invalidateListingsCache();
 }
 
 export async function recordListingViewService(
@@ -534,6 +608,10 @@ export async function recordListingLeadService(
 }
 
 export async function getCategoryCountsService(): Promise<Record<string, number>> {
+  if (categoryCountsCache && categoryCountsCache.expiresAt > Date.now()) {
+    return categoryCountsCache.data;
+  }
+
   const counts: Record<string, number> = {};
   for (const cat of ALL_PROPERTY_CATEGORIES) {
     counts[cat] = 0;
@@ -551,5 +629,6 @@ export async function getCategoryCountsService(): Promise<Record<string, number>
     }
   }
 
+  categoryCountsCache = { data: counts, expiresAt: Date.now() + LISTINGS_CACHE_TTL_MS };
   return counts;
 }
